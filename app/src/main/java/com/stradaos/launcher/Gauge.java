@@ -81,6 +81,8 @@ public class Gauge extends View {
     public void setSmall(boolean v) { small = v; invalidate(); }
 
     private boolean compact;
+    private int xt;
+    public void setXtStyle(int style){xt=Math.max(0,Math.min(16,style));invalidate();}
     /** Pegado arriba, sin la prolongación del aro (tarjeta del vehículo, 2.20.1). */
     public void setCompact(boolean v) { compact = v; invalidate(); }
 
@@ -131,6 +133,7 @@ public class Gauge extends View {
         }
         float frac = Math.max(0, Math.min(1, val / max));
         float sweepNow = SWEEP * frac;
+        if(xt>0){drawXt(c,cx,cy,r,frac);if(tach.visible()){if(side){tchX=tr*1.1f;tchY=Math.min(h-tr*1.05f,cy+r*.2f);}tach.draw(c,tchX,tchY,tr,accent,ring,soft);}return;}
 
         // aro exterior (abierto abajo, como el del diseño)
         pRing.setColor(ring);
@@ -215,5 +218,31 @@ public class Gauge extends View {
             if (side) { tchX = tr * 1.1f; tchY = Math.min(h - tr * 1.05f, cy + r * 0.2f); }
             tach.draw(c, tchX, tchY, tr, accent, ring, soft);
         }
+    }
+    private void drawXt(Canvas c,float x,float y,float r,float f){
+        if(r<=0)return;
+        int[] starts={140,150,180,180,135,145,150,125,150,180,160,135,180,145,180,135};
+        int[] sweeps={260,240,180,180,270,250,240,290,240,180,220,270,180,250,180,270};
+        int[] segments={36,24,10,12,30,40,20,32,48,8,22,28,16,50,14,18};
+        int n=xt-1,count=segments[n];float start=starts[n],span=sweeps[n];
+        boolean bar=xt==3||xt==4||xt==10||xt==13||xt==15;
+        pFill.setShader(null);pFill.setStrokeCap(Paint.Cap.BUTT);
+        pFill.setStrokeWidth(r*(xt==1||xt==8?.16f:.09f));
+        for(int j=0;j<count;j++){
+            pFill.setColor(ok&&j+1<=f*count?accent:(ring&0xffffff)|0x35000000);
+            if(bar){float bw=r*1.8f/count,xx=x-r*.9f+j*bw;c.drawLine(xx,y+r*.42f,xx+bw*.76f,y+r*.42f,pFill);}
+            else{rect.set(x-r*.88f,y-r*.88f,x+r*.88f,y+r*.88f);c.drawArc(rect,start+j*span/count,span/count*.76f,false,pFill);}
+        }
+        if(!bar){
+            pRing.setColor((accent&0xffffff)|0x66000000);pRing.setStrokeWidth(r*.025f);
+            rect.set(x-r*.99f,y-r*.99f,x+r*.99f,y+r*.99f);c.drawArc(rect,start,span,false,pRing);
+            if(xt==2||xt==6||xt==7||xt==9||xt==16){
+                double a=Math.toRadians(start+span*f);pNeedle.setColor(accent);pNeedle.setStrokeWidth(r*.035f);
+                if(ok)c.drawLine(x+(float)Math.cos(a)*r*.57f,y+(float)Math.sin(a)*r*.57f,x+(float)Math.cos(a)*r*.97f,y+(float)Math.sin(a)*r*.97f,pNeedle);
+            }
+        }
+        pBig.setTypeface(Typeface.create(n%3==0?"monospace":n%3==1?"sans-serif-condensed":"sans-serif-light",Typeface.BOLD));
+        pBig.setColor(ring);pBig.setTextSize(r*(bar?.65f:.52f));c.drawText(ok?String.valueOf(Math.round(val)):"--",x,y+r*.10f,pBig);
+        pUnit.setColor(soft);pUnit.setTextSize(r*.16f);c.drawText(unit,x,y+(bar?.29f:.35f)*r,pUnit);
     }
 }
