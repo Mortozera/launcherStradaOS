@@ -8476,25 +8476,48 @@ public class Main extends Activity {
             }
         }finally{c.disconnect();}
     }
+    private void collectXiaomiThemes(Object node,org.json.JSONArray out)throws org.json.JSONException{
+        if(node instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)node;for(int i=0;i<a.length();i++)collectXiaomiThemes(a.opt(i),out);return;}
+        if(!(node instanceof org.json.JSONObject))return;
+        org.json.JSONObject o=(org.json.JSONObject)node;
+        String id=o.optString("link",""),title=o.optString("title","");
+        org.json.JSONObject extra=o.optJSONObject("extra");
+        if(id.matches("[a-fA-F0-9-]{36}")&&!title.isEmpty()&&extra!=null&&extra.optDouble("productPrice",-1)==0&&extra.optDouble("originPrice",-1)==0){
+            String pic=o.optString("pic",""),base=o.optString("root","");
+            org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("name",title);item.put("download_url",id);item.put("thumbnail_url",base.startsWith("https://")?base+pic:"");out.put(item);
+        }
+        java.util.Iterator<String> keys=o.keys();while(keys.hasNext())collectXiaomiThemes(o.opt(keys.next()),out);
+    }
+    private String xiaomiFreeDownload(String id)throws Exception{
+        if(!id.matches("[a-fA-F0-9-]{36}"))throw new java.io.IOException("Identificador inválido");
+        org.json.JSONObject root=new org.json.JSONObject(new String(xtPublicGet("https://api.zhuti.intl.xiaomi.com/app/v9/uipages/theme/"+id,4*1024*1024),"UTF-8"));
+        if(!"0".equals(root.optString("apiCode")))throw new java.io.IOException("Detalhes indisponíveis");
+        org.json.JSONObject detail=root.getJSONObject("apiData").getJSONObject("extraInfo").getJSONObject("themeDetail");
+        if(detail.optDouble("productPrice",-1)!=0||!detail.optBoolean("onShelf",false))throw new java.io.IOException("Preço gratuito não confirmado");
+        org.json.JSONObject ticket=new org.json.JSONObject(new String(xtPublicGet("https://thm.market.intl.xiaomi.com/thm/download/v2/"+id+"?category=Compound",1024*1024),"UTF-8"));
+        if(!"0".equals(ticket.optString("apiCode")))throw new java.io.IOException("Servidor recusou o download");
+        String url=ticket.getJSONObject("apiData").getString("downloadUrl");
+        if(!url.startsWith("https://"))throw new java.io.IOException("Link não autorizado");
+        return url;
+    }
     private void showThemeHubNative(){
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
         android.widget.EditText search=new android.widget.EditText(this);search.setSingleLine(true);search.setHint("Pesquisar temas");panel.addView(search);
         android.widget.Button go=new android.widget.Button(this);go.setText("Pesquisar / atualizar");panel.addView(go);
         android.widget.Button more=new android.widget.Button(this);more.setText("Carregar mais temas");more.setEnabled(false);panel.addView(more);
-        final int[] page={1}, shown={0};final String[] activeQuery={""},nextUrl={""};final boolean[] append={false};final java.util.Set<String> seen=new java.util.HashSet<>();final java.util.concurrent.ExecutorService thumbs=java.util.concurrent.Executors.newFixedThreadPool(2);
+        final int[] page={0}, shown={0};final String[] activeQuery={""},nextUrl={""};final boolean[] append={false};final java.util.Set<String> seen=new java.util.HashSet<>();final java.util.concurrent.ExecutorService thumbs=java.util.concurrent.Executors.newFixedThreadPool(2);
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);LinearLayout results=new LinearLayout(this);results.setOrientation(1);scroll.addView(results);panel.addView(scroll,new LinearLayout.LayoutParams(-1,(int)(320*s)));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ThemeHub — catálogo público").setView(panel).setNeutralButton("Site oficial",(d,w)->openThemeHubCatalog()).setNegativeButton("Fechar",null).create();
-        go.setOnClickListener(v->{final boolean adding=append[0];append[0]=false;go.setEnabled(false);more.setEnabled(false);if(!adding){page[0]=1;shown[0]=0;seen.clear();nextUrl[0]="";activeQuery[0]=search.getText().toString().trim();results.removeAllViews();}final String q=activeQuery[0];
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ThemeHub — Xiaomi internacional").setView(panel).setNeutralButton("Site oficial",(d,w)->openThemeHubCatalog()).setNegativeButton("Fechar",null).create();
+        go.setOnClickListener(v->{final boolean adding=append[0];append[0]=false;go.setEnabled(false);more.setEnabled(false);if(!adding){page[0]=0;shown[0]=0;seen.clear();nextUrl[0]="";activeQuery[0]=search.getText().toString().trim();results.removeAllViews();}final String q=activeQuery[0];
             new Thread(()->{try{
-                String base="https://themes.xiaomithemess.com/api/v1/themes"+(q.isEmpty()?"":"/search?q="+java.net.URLEncoder.encode(q,"UTF-8"));
-                String url=nextUrl[0].isEmpty()?base+(q.isEmpty()?"?":"&")+"page="+page[0]+"&limit=50":nextUrl[0];
-                Object parsed=new org.json.JSONTokener(new String(xtPublicGet(url,1024*1024),"UTF-8")).nextValue();
-                Object items=parsed;if(items instanceof org.json.JSONObject){org.json.JSONObject obj=(org.json.JSONObject)items;items=obj.opt("data");if(items==null)items=obj.opt("themes");}
-                String next="";if(parsed instanceof org.json.JSONObject){org.json.JSONObject obj=(org.json.JSONObject)parsed;next=obj.optString("next_page_url","");org.json.JSONObject links=obj.optJSONObject("links");if(next.isEmpty()&&links!=null)next=links.optString("next","");}
-                if(items instanceof org.json.JSONObject){org.json.JSONObject obj=(org.json.JSONObject)items;if(next.isEmpty())next=obj.optString("next_page_url","");items=obj.opt("data");}
-                if("null".equals(next))next="";final String following=next.startsWith("https://themes.xiaomithemess.com/")?next:"";
-                if(!(items instanceof org.json.JSONArray))throw new java.io.IOException("Formato não reconhecido");
-                org.json.JSONArray list=(org.json.JSONArray)items;
+                String url="https://thm.market.intl.xiaomi.com/thm/search/npage?category=Theme&keywords="+java.net.URLEncoder.encode(q.isEmpty()?"theme":q,"UTF-8")+"&page="+page[0];
+                org.json.JSONObject root=new org.json.JSONObject(new String(xtPublicGet(url,4*1024*1024),"UTF-8"));
+                if(!"0".equals(root.optString("apiCode")))throw new java.io.IOException("Xiaomi: "+root.optString("apiMessage","consulta recusada"));
+                org.json.JSONObject data=root.getJSONObject("apiData");
+                org.json.JSONArray list=new org.json.JSONArray();
+                collectXiaomiThemes(data,list);
+                final boolean hasMore=data.optBoolean("hasMore",false);
+                final String following="";
                 h.post(()->{if(!dialog.isShowing())return;go.setEnabled(true);int before=shown[0];if(list.length()==0&&before==0)results.addView(tv("Nenhum tema encontrado",14,TEXT,false));
                     for(int j=0;j<list.length();j++){org.json.JSONObject item=list.optJSONObject(j);if(item==null)continue;
                         String name=item.optString("name",item.optString("title","Tema"));String thumb=item.optString("thumbnail_url","");String link=item.optString("download_url","");
@@ -8502,11 +8525,11 @@ public class Main extends Activity {
                         LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);results.addView(cell);cell.addView(tv(name,16,TEXT,true));
                         if(thumb.startsWith("https://")){ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);cell.addView(iv,new LinearLayout.LayoutParams(-1,(int)(100*s)));
                             thumbs.execute(()->{try{byte[] data=xtPublicGet(thumb,512*1024);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,o);if(o.outWidth<=0||o.outHeight<=0||o.outWidth>10000||o.outHeight>10000)return;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>480)o.inSampleSize*=2;o.inJustDecodeBounds=false;Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);h.post(()->{if(dialog.isShowing())iv.setImageBitmap(b);});}catch(Exception ignored){}});}
-                        android.widget.Button download=new android.widget.Button(this);download.setText(link.startsWith("https://")?"Aplicar tema":"Abrir site oficial");cell.addView(download);download.setOnClickListener(w->{if(!link.startsWith("https://")){openThemeHubCatalog();return;}int slot=Math.max(0,Math.min(HD_NAMES.length-1,prefs.getInt("hd_theme",1)-1));download.setEnabled(false);applyCatalogMtz(slot,link,name,()->download.setEnabled(true));});
+                        android.widget.Button download=new android.widget.Button(this);download.setText("Aplicar tema gratuito");cell.addView(download);download.setOnClickListener(w->{int slot=Math.max(0,Math.min(HD_NAMES.length-1,prefs.getInt("hd_theme",1)-1));download.setEnabled(false);new Thread(()->{try{String direct=xiaomiFreeDownload(link);h.post(()->applyCatalogMtz(slot,direct,name,()->download.setEnabled(true)));}catch(Exception e){h.post(()->{download.setEnabled(true);toast("Download indisponível: "+e.getMessage());});}}).start();});
                     }
-                    nextUrl[0]=following;page[0]++;more.setEnabled(shown[0]>before&&list.length()>0);more.setText("Carregar mais temas • "+shown[0]+" encontrados");if(shown[0]==before&&before>0)more.setText("Nenhum tema novo retornado");
+                    nextUrl[0]=following;page[0]++;more.setEnabled(hasMore&&list.length()>0);more.setText("Carregar mais temas • "+shown[0]+" encontrados");if(shown[0]==before&&before>0)more.setText("Nenhum tema novo retornado");
                 });
-            }catch(Exception e){h.post(()->{if(dialog.isShowing()){go.setEnabled(true);if(!adding)results.removeAllViews();TextView error=tv("API indisponível ou acesso restrito. Utilize o site oficial.",14,TEXT,false);multiLine(error);results.addView(error);}});}}).start();
+            }catch(Exception e){h.post(()->{if(dialog.isShowing()){go.setEnabled(true);if(!adding)results.removeAllViews();TextView error=tv("Falha na consulta Xiaomi: "+e.getClass().getSimpleName()+" — "+e.getMessage()+"",14,TEXT,false);multiLine(error);results.addView(error);}});}}).start();
         });more.setOnClickListener(v->{append[0]=true;go.performClick();});dialog.setOnDismissListener(d->thumbs.shutdownNow());dialog.show();go.performClick();
     }
     private void applyCatalogMtz(final int slot,final String url,final String name,final Runnable done){
