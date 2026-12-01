@@ -8496,11 +8496,54 @@ public class Main extends Activity {
                         LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);results.addView(cell);cell.addView(tv(name,16,TEXT,true));
                         if(thumb.startsWith("https://")){ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);cell.addView(iv,new LinearLayout.LayoutParams(-1,(int)(100*s)));
                             new Thread(()->{try{byte[] data=xtPublicGet(thumb,512*1024);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,o);if(o.outWidth<=0||o.outHeight<=0||o.outWidth>10000||o.outHeight>10000)return;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>480)o.inSampleSize*=2;o.inJustDecodeBounds=false;Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);h.post(()->{if(dialog.isShowing())iv.setImageBitmap(b);});}catch(Exception ignored){}}).start();}
-                        android.widget.Button download=new android.widget.Button(this);download.setText(link.startsWith("https://")?"Usar link de download":"Abrir site oficial");cell.addView(download);download.setOnClickListener(w->{if(!link.startsWith("https://")){openThemeHubCatalog();return;}new AlertDialog.Builder(this).setTitle("Escolha o tema XT").setItems(HD_NAMES,(d,n)->downloadXtMtzUrl(n,link)).show();});
+                        android.widget.Button download=new android.widget.Button(this);download.setText(link.startsWith("https://")?"Aplicar tema":"Abrir site oficial");cell.addView(download);download.setOnClickListener(w->{if(!link.startsWith("https://")){openThemeHubCatalog();return;}int slot=Math.max(0,Math.min(HD_NAMES.length-1,prefs.getInt("hd_theme",1)-1));download.setEnabled(false);applyCatalogMtz(slot,link,name,()->download.setEnabled(true));});
                     }
                 });
             }catch(Exception e){h.post(()->{if(dialog.isShowing()){go.setEnabled(true);results.removeAllViews();TextView error=tv("API indisponível ou acesso restrito. Utilize o site oficial.",14,TEXT,false);multiLine(error);results.addView(error);}});}}).start();
         });dialog.show();go.performClick();
+    }
+    private void applyCatalogMtz(final int slot,final String url,final String name,final Runnable done){
+        toast("Baixando tema "+name+"...");
+        new Thread(()->{
+            java.io.File temp=null,photo=null;
+            try{
+                temp=java.io.File.createTempFile("themehub-",".mtz",getFilesDir());
+                java.net.URL u=new java.net.URL(url);
+                for(int redirects=0;;redirects++){
+                    if(!"https".equalsIgnoreCase(u.getProtocol())||u.getUserInfo()!=null||redirects>4)throw new java.io.IOException("Endereço inválido");
+                    java.net.HttpURLConnection c=(java.net.HttpURLConnection)u.openConnection();
+                    c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);
+                    try{
+                        int code=c.getResponseCode();
+                        if(code==301||code==302||code==303||code==307||code==308){String loc=c.getHeaderField("Location");if(loc==null)throw new java.io.IOException();u=new java.net.URL(u,loc);continue;}
+                        if(code!=200)throw new java.io.IOException("HTTP "+code);
+                        try(java.io.InputStream in=c.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){byte[] b=new byte[8192];long total=0;int k;while((k=in.read(b))!=-1){total+=k;if(total>32L*1024*1024)throw new java.io.IOException("Pacote grande demais");out.write(b,0,k);}}
+                        break;
+                    }finally{c.disconnect();}
+                }
+                byte[] image=null;
+                try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(temp)){
+                    if(z.size()==0||z.size()>2048)throw new java.io.IOException("Pacote inválido");
+                    java.util.Enumeration<? extends java.util.zip.ZipEntry> entries=z.entries();
+                    while(entries.hasMoreElements()){
+                        java.util.zip.ZipEntry e=entries.nextElement();
+                        if(!e.getName().toLowerCase(java.util.Locale.ROOT).matches("wallpaper/(default_wallpaper|home_wallpaper)\\.(jpg|jpeg|png|webp)"))continue;
+                        try(java.io.InputStream in=z.getInputStream(e);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] b=new byte[8192];int k;while((k=in.read(b))!=-1){if(out.size()+k>16*1024*1024)throw new java.io.IOException("Imagem grande demais");out.write(b,0,k);}image=out.toByteArray();}break;
+                    }
+                }
+                if(image==null)throw new java.io.IOException("Sem fundo compatível");
+                BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(image,0,image.length,o);
+                if(o.outWidth<=0||o.outHeight<=0||o.outWidth>20000||o.outHeight>20000)throw new java.io.IOException("Imagem inválida");
+                o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1920)o.inSampleSize*=2;o.inJustDecodeBounds=false;
+                Bitmap b=BitmapFactory.decodeByteArray(image,0,image.length,o);if(b==null)throw new java.io.IOException("Imagem inválida");
+                photo=java.io.File.createTempFile("themehub-photo-",".jpg",getFilesDir());
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(photo)){if(!b.compress(Bitmap.CompressFormat.JPEG,90,out))throw new java.io.IOException();}finally{b.recycle();}
+                java.io.File dest=new java.io.File(getFilesDir(),"xt-downloaded-"+slot+".mtz");
+                if(!temp.renameTo(dest)||!photo.renameTo(hdPhotoFile(slot)))throw new java.io.IOException("Falha ao salvar");
+                h.post(()->{done.run();if(isFinishing())return;applyHd(slot,LIGHT);toast("Tema aplicado: "+name+" — fundo instalado; outros recursos disponíveis no MTZ baixado");});
+            }catch(Exception e){h.post(()->{done.run();toast("Não foi possível aplicar: "+e.getMessage());});}
+            finally{if(temp!=null)temp.delete();if(photo!=null)photo.delete();}
+        }).start();
     }
     private void openThemeHubCatalog(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://themes.xiaomithemess.com/")));}catch(Exception e){toast("Navegador indisponível");}
