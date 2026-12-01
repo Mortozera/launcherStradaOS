@@ -1359,6 +1359,7 @@ public class Main extends Activity {
         attachVehicle();
         attachCockpitShortcut();
         attachThemeEffects();
+        attachUltimateThemeDecor();
     }
 
     private void build0(int W, int H) {
@@ -14616,6 +14617,52 @@ public class Main extends Activity {
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
         dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
     }
+    private void openUltimateThemeGallery(){
+        final String[] names={"DesignRifts Clássico","DesignRifts Minimalista","Dock Colorido","Visual limpo"};
+        final String[] descriptions={"Papel de parede original e dock colorido","Papel de parede suave do template","Dock colorido sobre seu fundo atual","Remover recursos do template"};
+        final LinearLayout panel=new LinearLayout(this);
+        panel.setPadding(18,14,18,14);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        final android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).create();
+        for(int i=0;i<names.length;i++){
+            final int variant=i;
+            LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if(i<2)preview.setImageBitmap(asset(i==0?"theme_ultimate/wallpaper_default.jpg":"theme_ultimate/wallpaper_designrifts_small.jpg"));
+            else if(i==2)preview.setImageBitmap(asset("theme_ultimate/dock_touch_of_color.png"));
+            else preview.setImageBitmap(asset("theme_ultimate/iconback.png"));
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams((int)(100*getResources().getDisplayMetrics().density),(int)(68*getResources().getDisplayMetrics().density));line.addView(preview,ip);
+            TextView label=new TextView(this);label.setText(names[i]+"\n"+descriptions[i]);label.setTextSize(16);label.setTextColor(0xffffffff);label.setPadding(16,8,6,8);
+            line.addView(label,new LinearLayout.LayoutParams(0,-2,1));line.setPadding(2,7,2,7);
+            line.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+                prefs.edit().putInt("ultimate_theme",variant==3?0:variant+1).apply();
+                rebuild();dialog.dismiss();toast("Tema aplicado: "+names[variant]);
+            }});panel.addView(line);
+        }
+        TextView note=new TextView(this);note.setText("Recursos originais do Ultimate Theme UI Template; não são modelos 3D.");note.setTextColor(0xff9ca3af);note.setPadding(2,12,2,5);panel.addView(note);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        dialog.setTitle("Ultimate Theme UI");dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+    }
+    private void attachUltimateThemeDecor(){
+        int mode=prefs.getInt("ultimate_theme",0);
+        if(mode==0 || root==null)return;
+        if(mode<=2){
+            android.widget.ImageView bg=new android.widget.ImageView(this);
+            bg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            bg.setImageBitmap(asset(mode==1?"theme_ultimate/wallpaper_default.jpg":"theme_ultimate/wallpaper_designrifts_small.jpg"));
+            bg.setAlpha(.30f);
+            bg.setClickable(false);bg.setFocusable(false);
+            root.addView(bg,0,new FrameLayout.LayoutParams(-1,-1));
+        }
+        if(mode==1||mode==3){
+            android.widget.ImageView dock=new android.widget.ImageView(this);
+            dock.setImageBitmap(asset("theme_ultimate/dock_touch_of_color.png"));dock.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+            dock.setAlpha(.76f);dock.setClickable(false);dock.setFocusable(false);
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams((int)(370*s),(int)(46*s));
+            lp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;lp.bottomMargin=(int)(4*s);
+            root.addView(dock,1,lp);
+        }
+    }
     private void openThemeGallery() {
         final String[] names={"Ocean Neon","Gold Executive","Carbon Red","Aurora Purple","Forest Drive","Ice White"};
         final int[] colors={0xff22d3ee,0xfff59e0b,0xffef4444,0xffa78bfa,0xff22c55e,0xff94a3b8};
@@ -14638,6 +14685,10 @@ public class Main extends Activity {
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
         dialog.setTitle("Galeria de temas");dialog.setView(scroll);
+        android.widget.Button ultimate=new android.widget.Button(this);
+        ultimate.setText("Temas do GitHub: Ultimate Theme UI");
+        ultimate.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openUltimateThemeGallery();}});
+        panel.addView(ultimate);
         dialog.setButton(DialogInterface.BUTTON_POSITIVE,"Temas 3D",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSpatialThemes();}});
         dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Editor avançado",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openVisualEditor();}});dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
     }
