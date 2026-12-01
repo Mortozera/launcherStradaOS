@@ -1424,6 +1424,10 @@ public class Main extends Activity {
             case 4: showCar=true;showPlayer=false;sideDock=true;compactDock=false;noDock=false;railLeft=false;dockLabels=false;dockCount=6;break;
             case 5: showCar=false;showPlayer=true;playerLeft=true;sideDock=true;compactDock=false;noDock=false;railLeft=true;dockLabels=true;dockCount=5;break;
             case 6: showCar=false;showPlayer=false;sideDock=false;compactDock=true;noDock=false;dockLabels=true;dockCount=7;break;
+            case 7: showCar=true;showPlayer=true;playerLeft=false;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=7;break;
+            case 8: showCar=true;showPlayer=true;playerLeft=true;sideDock=false;compactDock=true;noDock=false;dockLabels=false;dockCount=5;break;
+            case 9: showCar=true;showPlayer=false;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=5;break;
+            case 10: showCar=false;showPlayer=true;playerLeft=true;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=4;break;
         }
 
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
@@ -8106,9 +8110,9 @@ public class Main extends Activity {
     }
 
     /** Temas premium (2.42): en cuadrícula, 2 por fila (3 con la vista vertical, que es alta), una miniatura por tema. */
-    private static final String[] HD_NAMES={"Jeep Sport","Black Gold","Blue Neon","Carbon Racing","Jeep Adventure","White Premium"};
-    private static final int[] HD_ACCENTS={0xffe34b48,0xffc49a50,0xff2989df,0xffe47c36,0xff759a62,0xff657e99};
-    private static final int[] HD_BASE={0xff211719,0xff201c16,0xff111e31,0xff202226,0xff19251e,0xff252c36};
+    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards"};
+    private static final int[] HD_ACCENTS={0xff00cbe8,0xffed4242,0xff438bc9,0xff22b6dc,0xffa57aef,0xffd0a56c,0xff7997b2,0xffa275ee,0xffd8ae45,0xff28bfa9};
+    private static final int[] HD_BASE={0xff071b29,0xff210e12,0xffe5edf5,0xff102c43,0xff24163f,0xff272321,0xff202832,0xff141321,0xff201b10,0xff132c30};
     private int hdBlend(int a,int b,int pct){
         return android.graphics.Color.rgb(((a>>16&255)*(100-pct)+(b>>16&255)*pct)/100,((a>>8&255)*(100-pct)+(b>>8&255)*pct)/100,((a&255)*(100-pct)+(b&255)*pct)/100);
     }
@@ -8124,7 +8128,7 @@ public class Main extends Activity {
         image.setAlpha(Math.max(0,Math.min(80,prefs.getInt("hd_opacity",LIGHT?25:45)))/100f);image.setClickable(false);image.setFocusable(false);
         root.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
     }
-    private String[] hdOnlineUrls=new String[6];
+    private String[] hdOnlineUrls=new String[HD_NAMES.length];
     private boolean hdCatalogLoading=false;
     private long hdCatalogChecked=0;
     private void refreshHdCatalog(){
@@ -8139,7 +8143,7 @@ public class Main extends Activity {
                 java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
                 try(java.io.InputStream in=conn.getInputStream()){byte[] buf=new byte[4096];int k;while((k=in.read(buf))!=-1){if(out.size()+k>65536)throw new java.io.IOException("Catálogo grande");out.write(buf,0,k);}}
                 String json=out.toString("UTF-8");org.json.JSONArray items=new org.json.JSONArray(json);
-                String[] urls=new String[6];for(int i=0;i<items.length();i++){org.json.JSONObject item=items.getJSONObject(i);int n=item.getInt("slot");String u=item.getString("image");if(n>=0&&n<6&&u.startsWith("https://"))urls[n]=u;}
+                String[] urls=new String[HD_NAMES.length];for(int i=0;i<items.length();i++){org.json.JSONObject item=items.getJSONObject(i);int n=item.getInt("slot");String u=item.getString("image");if(n>=0&&n<HD_NAMES.length&&u.startsWith("https://"))urls[n]=u;}
                 h.post(()->{hdOnlineUrls=urls;hdCatalogChecked=android.os.SystemClock.elapsedRealtime();hdCatalogLoading=false;});
             }catch(Exception e){h.post(()->{hdCatalogLoading=false;hdCatalogChecked=android.os.SystemClock.elapsedRealtime();});}
             finally{if(conn!=null)conn.disconnect();}
@@ -8194,10 +8198,10 @@ public class Main extends Activity {
     private void hdGallery(LinearLayout body,boolean portrait){
         refreshHdCatalog();
         LinearLayout options=section(body,"Personalização HD");
-        row(options,"Restaurar painel original","Remove a paleta HD",null,()->{prefs.edit().remove("hd_theme").remove("accent").remove("control_accent").apply();applyThemeNow();applyAccent();rebuild();showSettings(C_STYLE);});
+        
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
-        TextView note=tv("Seis layouts gratuitos com diferentes posições de mapa, mídia, veículo e atalhos. Prévia ilustrativa; os widgets reais são preservados.",12,MUTED,false);multiLine(note);body.addView(note);
+        TextView note=tv("Dez layouts gratuitos com diferentes posições de mapa, mídia, veículo e atalhos. Prévia ilustrativa; os widgets reais são preservados.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
         for(int i=0;i<HD_NAMES.length;i++){
             final int n=i;final boolean light=hdPreviewLight;
@@ -8207,7 +8211,7 @@ public class Main extends Activity {
             ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
             preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
             cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
-            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto"};
+            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto","Veículo e música • barra inferior","Música à esquerda • barra compacta","Veículo e mapa • barra inferior","Mapa e música • atalhos amplos"};
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
@@ -11733,104 +11737,11 @@ public class Main extends Activity {
     }
 
     private void catStyle(LinearLayout body) {
-        LinearLayout extra=section(body,"Coleções 3D e recursos");
-        row(extra,"50 cenários 3D","Prévia interativa antes de aplicar",null,()->openSceneGallery());
-        row(extra,"Jeep Renegade 3D","10 cenários com veículo",null,()->openJeepGallery());
-        row(extra,"Mais coleções","LiteDash e Ultimate",null,()->openThemeGallery());
-        row(extra,"Recursos online","Modelos, texturas, fontes e ícones",null,()->openOnlineResources());
-        secThemeOwn(body);   // 2.42: lo propio del tema premium puesto (antes en Pantalla de inicio)
-        TextView intro = tv("Cambia el aspecto de la pantalla de inicio con un toque. Puedes seguir ajustando cada detalle en las demás secciones.", 13, MUTED, false);
-        multiLine(intro);
-        intro.setPadding((int) (6 * s), 0, (int) (6 * s), (int) (10 * s));
+        TextView intro=tv("Interfaces automotivas XT — escolha seu painel",18,TEXT,true);
         body.addView(intro);
-
-        // 2.42: pestañas Temas gratis | Temas premium (se abre en la del tema en uso) y, a la derecha, Horizontal | Vertical
-        if (stylePreview >= 0 && stylePreviewFor != vertical) stylePreview = -1;
-        final boolean portrait = stylePreview < 0 ? vertical : stylePreview == 1;
-        final int tab = styleTab >= 0 ? styleTab : premiumActive() ? 1 : 0;
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setGravity(Gravity.CENTER_VERTICAL);
-        tabs.addView(segGroup(new String[]{"Temas gratis", "Temas premium", "Temas HD"}, tab, new IntCb() { public void on(int i) {
-            styleTab = i;
-            settingsScroll = null;   // la otra pestaña empieza arriba
-            showSettings(C_STYLE);
-        }}));
-        tabs.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        tabs.addView(segGroup(new String[]{"Horizontal", "Vertical"}, portrait ? 1 : 0, new IntCb() { public void on(int i) {
-            stylePreview = i;
-            stylePreviewFor = vertical;
-            showSettings(C_STYLE);
-        }}));
-        tabs.setPadding((int) (2 * s), 0, (int) (2 * s), (int) (12 * s));
-        body.addView(tabs);
-        if (tab == 1) { premiumGallery(body, portrait); return; }
-        if (tab == 2) { hdGallery(body, portrait); return; }
-
-        // mismas reglas que la pantalla de inicio, para que la miniatura muestre lo que de verdad aparece
-        boolean navShown = prefs.getInt("nav_btn_size", 0) != 3;
-        String cm = prefs.getString("conn_buttons", "both");
-        boolean hasPanel = !"none".equals(cm) || prefs.getBoolean("weather_on", true);
-        boolean labels = prefs.getBoolean("dock_labels", true);
-        boolean forceCompact = portrait && vertical && shortVertical;
-        // horizontal: 2 por fila; vertical: las 4 en una fila (son altas)
-        int perRow = portrait ? 4 : 2;
-        float cellGap = portrait ? 10 : 12;
-        LinearLayout rowL = null;
-        for (int i = 0; i < FREE_THEMES.length; i++) {
-            final FreeTheme t = FREE_THEMES[i];
-            if (i % perRow == 0) {
-                rowL = new LinearLayout(this);
-                rowL.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-                rlp.bottomMargin = (int) (cellGap * s);
-                body.addView(rowL, rlp);
-            }
-            boolean inUse = themeInUse(t);
-            LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setBackground(round(inUse ? RED_DARK : CARD, 16));
-            int cp = (int) ((portrait ? 8 : 10) * s);
-            cell.setPadding(cp, cp, cp, (int) (12 * s));
-            ThemeThumb th = new ThemeThumb(this, s, portrait, t.car, t.left, t.gauge, "bl".equals(t.corner),
-                t.compact || forceCompact, t.left, navShown, labels, t.panel && hasPanel);
-            th.selected = inUse;
-            cell.addView(th, new LinearLayout.LayoutParams(-1, -2));
-            LinearLayout nameRow = new LinearLayout(this);
-            nameRow.setGravity(Gravity.CENTER_VERTICAL);
-            nameRow.setPadding((int) (4 * s), (int) (10 * s), (int) (4 * s), 0);
-            TextView nm = tv(t.name, portrait ? 14 : 15, TEXT, true);
-            multiLine(nm);
-            nameRow.addView(nm, new LinearLayout.LayoutParams(0, -2, 1));
-            if (inUse && !portrait) {
-                TextView badge = tv("En uso", 11, 0xFFFFFFFF, true);
-                badge.setBackground(round(RED, 10));
-                badge.setPadding((int) (8 * s), (int) (2 * s), (int) (8 * s), (int) (2 * s));
-                nameRow.addView(badge);
-            }
-            cell.addView(nameRow);
-            if (inUse && portrait) {
-                // celda angosta: la etiqueta va debajo del nombre para que no lo corte
-                TextView badge = tv("En uso", 11, 0xFFFFFFFF, true);
-                badge.setBackground(round(RED, 10));
-                badge.setPadding((int) (8 * s), (int) (2 * s), (int) (8 * s), (int) (2 * s));
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
-                blp.leftMargin = (int) (4 * s);
-                blp.topMargin = (int) (4 * s);
-                cell.addView(badge, blp);
-            }
-            // la descripción completa, sin cortar: dice exactamente lo que cambia al aplicar el tema
-            TextView ds = tv(portrait ? t.descV : t.descH, 12, MUTED, false);
-            multiLine(ds);
-            ds.setLineSpacing(2 * s, 1f);
-            ds.setPadding((int) (4 * s), (int) (3 * s), (int) (4 * s), 0);
-            cell.addView(ds);
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -1, 1f);
-            if (i % perRow != perRow - 1) clp.rightMargin = (int) (cellGap * s);
-            rowL.addView(cell, clp);
-            cell.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { applyFreeTheme(t); }
-            });
-        }
+        final boolean portrait=stylePreview<0?vertical:stylePreview==1;
+        body.addView(segGroup(new String[]{"Horizontal","Vertical"},portrait?1:0,k->{stylePreview=k;stylePreviewFor=vertical;showSettings(C_STYLE);}));
+        hdGallery(body,portrait);
     }
 
     private static void multiLine(TextView v) {
@@ -12198,7 +12109,7 @@ public class Main extends Activity {
     }
     private void catLook(LinearLayout body) {
         LinearLayout hd=section(body,"Temas e personalização HD");
-        row(hd,"Abrir galeria de temas HD","Seis estilos, prévias e fundos personalizados",null,()->{styleTab=2;showSettings(C_STYLE);});
+        row(hd,"Abrir galeria de temas HD","Dez estilos, prévias e fundos personalizados",null,()->{styleTab=2;showSettings(C_STYLE);});
         LinearLayout extra=section(body,"Personalização avançada");
         row(extra,"Temas 3D opcionais",prefs.getBoolean("optional_3d_enabled",false)?"Ativados":"Desativados",null,()->toggleOptionalAppearance("optional_3d_enabled","Temas 3D"));
         row(extra,"Personalização avançada opcional",prefs.getBoolean("advanced_customization_enabled",false)?"Ativada":"Desativada",null,()->toggleOptionalAppearance("advanced_customization_enabled","Personalização avançada"));
