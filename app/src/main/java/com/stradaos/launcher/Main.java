@@ -14564,7 +14564,7 @@ public class Main extends Activity {
         title.setTextColor(accent); title.setTextSize(20);
         panel.addView(title);
         final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).create();
-        String[] names = {"Cockpit digital","Playlist local","Google Maps","ELM327","Bluetooth","Wi-Fi","Aparência","Tela inicial","Foto do veículo","Cor de destaque","Tamanho da fonte","Cor da central"};
+        String[] names = {"Cockpit digital","Playlist local","Google Maps","ELM327","Bluetooth","Wi-Fi","Aparência","Tela inicial","Foto do veículo","Cor de destaque","Tamanho da fonte","Cor da central","Galeria de temas","Temas originais"};
         for(int i=0;i<names.length;i+=2){
             LinearLayout row = new LinearLayout(this);
             for(int j=i;j<Math.min(i+2,names.length);j++){
@@ -14589,6 +14589,8 @@ public class Main extends Activity {
                         case 9:chooseAccent(null);break;
                         case 10:chooseFontSize(null);break;
                         case 11:chooseControlColor();break;
+                        case 12:openThemeGallery();break;
+                        case 13:showSettings(C_STYLE);break;
                     }
                 }});
             }
@@ -14608,6 +14610,29 @@ public class Main extends Activity {
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
         dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+    }
+    private void openThemeGallery() {
+        final String[] names={"Ocean Neon","Gold Executive","Carbon Red","Aurora Purple","Forest Drive","Ice White"};
+        final int[] colors={0xff22d3ee,0xfff59e0b,0xffef4444,0xffa78bfa,0xff22c55e,0xff94a3b8};
+        final int[] backgrounds={0xff102c3b,0xff342616,0xff34191e,0xff261c42,0xff153326,0xff344252};
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(16,16,16,16);panel.setBackgroundColor(0xff101820);
+        final android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).create();
+        for(int i=0;i<names.length;i+=2){
+            LinearLayout row=new LinearLayout(this);
+            for(int j=i;j<i+2;j++){
+                final int n=j;
+                TextView tile=new TextView(this);tile.setText(names[j]+"\nAplicar tema");tile.setTextColor(0xffffffff);tile.setTextSize(18);tile.setGravity(Gravity.CENTER);
+                GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{backgrounds[j],0xff101820});g.setCornerRadius(24);g.setStroke(3,colors[j]);tile.setBackground(g);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,(int)(100*getResources().getDisplayMetrics().density),1);lp.setMargins(6,6,6,6);row.addView(tile,lp);
+                tile.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+                    prefs.edit().putInt("accent",colors[n]).putInt("control_accent",colors[n]).putString("theme","dark").putBoolean("cockpit_home",true).apply();
+                    applyThemeNow();applyAccent();rebuild();dialog.dismiss();toast("Tema aplicado: "+names[n]);
+                }});
+            }
+            panel.addView(row);
+        }
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        dialog.setTitle("Galeria de temas");dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
     }
     private void chooseControlColor(){
         final int[] colors={0xff67e8f9,0xffffb547,0xfffb7185,0xffa78bfa,0xff4ade80,0xfff8fafc};
