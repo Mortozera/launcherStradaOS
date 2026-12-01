@@ -1415,6 +1415,17 @@ public class Main extends Activity {
         String rs = prefs.getString("rail_side", "auto");
         railLeft = "left".equals(rs) || (!"right".equals(rs) && playerLeft);
         dockLabels = prefs.getBoolean("dock_labels", true);
+        // HD layouts use the existing live widgets and navigation, not static mockups.
+        // Overrides are runtime-only: returning to the original theme restores user layout preferences.
+        switch(prefs.getInt("hd_theme",0)){
+            case 1: showCar=true;showPlayer=true;playerLeft=false;sideDock=false;compactDock=true;noDock=false;dockLabels=false;dockCount=6;break;
+            case 2: showCar=true;showPlayer=true;playerLeft=true;sideDock=true;compactDock=false;noDock=false;railLeft=true;dockLabels=false;dockCount=5;break;
+            case 3: showCar=false;showPlayer=true;playerLeft=false;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=8;break;
+            case 4: showCar=true;showPlayer=false;sideDock=true;compactDock=false;noDock=false;railLeft=false;dockLabels=false;dockCount=6;break;
+            case 5: showCar=false;showPlayer=true;playerLeft=true;sideDock=true;compactDock=false;noDock=false;railLeft=true;dockLabels=true;dockCount=5;break;
+            case 6: showCar=false;showPlayer=false;sideDock=false;compactDock=true;noDock=false;dockLabels=true;dockCount=7;break;
+        }
+
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
         Prem.style = premium ? prefs.getString("premium_theme", Aurora.ID) : Aurora.ID;
@@ -8186,7 +8197,7 @@ public class Main extends Activity {
         row(options,"Restaurar painel original","Remove a paleta HD",null,()->{prefs.edit().remove("hd_theme").remove("accent").remove("control_accent").apply();applyThemeNow();applyAccent();rebuild();showSettings(C_STYLE);});
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
-        TextView note=tv("Seis paletas gratuitas. Prévia ilustrativa do painel; mapa e dados reais permanecem no aplicativo.",12,MUTED,false);multiLine(note);body.addView(note);
+        TextView note=tv("Seis layouts gratuitos com diferentes posições de mapa, mídia, veículo e atalhos. Prévia ilustrativa; os widgets reais são preservados.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
         for(int i=0;i<HD_NAMES.length;i++){
             final int n=i;final boolean light=hdPreviewLight;
@@ -8196,6 +8207,8 @@ public class Main extends Activity {
             ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
             preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
             cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
+            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto"};
+            TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
             android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar":"Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
