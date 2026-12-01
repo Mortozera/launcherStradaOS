@@ -466,6 +466,7 @@ public class Main extends Activity {
     @Override
     protected void onDestroy() {
         releaseLocalPlayer();
+        if(voicePicker!=null){voicePicker.shutdown();voicePicker=null;}
         removeWelcome();
         try { if (welcomeVoice != null) welcomeVoice.shutdown(); } catch (Throwable ignored) { }
         try { getContentResolver().unregisterContentObserver(brightObs); } catch (Throwable ignored) { }
@@ -3649,7 +3650,11 @@ public class Main extends Activity {
                 if (validLoc(l) && (best == null || l.getTime() > best.getTime())) best = l;
             } catch (Throwable ignored) { }
         }
-        if (best != null) { feedMap(best); return; }
+        if (best != null) {
+            if (Nav.active == null) feedMap(best);
+            else if (liveMap != null && !liveMap.hasFix()) liveMap.setPosition(best.getLatitude(),best.getLongitude(),Float.NaN,0);
+            return;
+        }
         // #37: la pantalla no recuerda ninguna ubicación buena (o solo el 0,0): se usa la última que guardó StradaOS.
         // Solo ubica el mapa; no pasa por la navegación para no recalcular con una posición vieja.
         Location sv = savedLoc();
@@ -9425,7 +9430,7 @@ public class Main extends Activity {
 
     /** Ubicación por red (WiFi/datos): solo para ubicar el mapa mientras llega el GPS. */
     private final LocationListener netListener = new LocationListener() {
-        public void onLocationChanged(Location l) { if (lastFix == 0 && validLoc(l)) feedMap(l); }
+        public void onLocationChanged(Location l) { if ((lastFix == 0 || SystemClock.elapsedRealtime()-lastFix>15000) && validLoc(l) && Math.abs(System.currentTimeMillis()-l.getTime())<120000) { if(Nav.active==null)feedMap(l); } }
         public void onStatusChanged(String p, int st, Bundle e) { }
         public void onProviderEnabled(String p) { }
         public void onProviderDisabled(String p) { }
@@ -9433,12 +9438,13 @@ public class Main extends Activity {
 
     private void startGps() {
         if (gpsStartAt == 0) gpsStartAt = SystemClock.elapsedRealtime();
-        try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, gpsListener);
-            try { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000, 0, netListener); } catch (Throwable ignored) { }
-        } catch (Exception e) {
-            setGps(false, 0);
-        }
+        if(lm==null)return;
+        stopGps();
+        try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, gpsListener); }
+        catch (Exception e) { setGps(false, 0); }
+        try { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 0, netListener); } catch (Exception ignored) { }
+        try { lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 5000, 0, netListener); } catch (Exception ignored) { }
+        seedLastLocation();
     }
 
     private void stopGps() {
@@ -14881,7 +14887,7 @@ public class Main extends Activity {
         LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);boolean gps=false,net=false;try{gps=lm.isProviderEnabled(LocationManager.GPS_PROVIDER);net=lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);}catch(Exception ignored){}
         boolean perm=android.os.Build.VERSION.SDK_INT<23||checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
         String info="Permissão GPS: "+(perm?"concedida":"ausente")+"\nGPS: "+(gps?"ligado":"desligado")+"\nLocalização por rede: "+(net?"ligada":"desligada")+"\nPosição recente: "+(lastOk&&SystemClock.elapsedRealtime()-lastFix<10000?"sim":"não")+"\nMapa ao vivo: "+prefs.getBoolean("map_live",true);
-        new AlertDialog.Builder(this).setTitle("Diagnóstico GPS e mapa").setMessage(info).setPositiveButton("Configurar localização",(d,w)->{try{startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));}catch(Exception ignored){}}).setNeutralButton("Ativar mapa",(d,w)->{prefs.edit().putBoolean("map_live",true).apply();rebuild();}).setNegativeButton("Fechar",null).show();
+        new AlertDialog.Builder(this).setTitle("Diagnóstico GPS e mapa").setMessage(info).setPositiveButton("Configurar localização",(d,w)->{try{startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));}catch(Exception ignored){}}).setNeutralButton("Reiniciar GPS",(d,w)->{prefs.edit().putBoolean("map_live",true).apply();if(android.os.Build.VERSION.SDK_INT>=23&&!perm)requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},78);else{stopGps();startGps();rebuild();}}).setNegativeButton("Fechar",null).show();
     }
 
     private void openOnlineResources(){
@@ -15210,8 +15216,25 @@ public class Main extends Activity {
         String report="StradaOS - Relatório de sensores\n"+new java.util.Date()+"\nVelocidade OBD: "+cockpitSensor(Obd.SPEED)+" km/h\nRPM: "+cockpitSensor(Obd.RPM)+"\nTemperatura: "+cockpitSensor(Obd.COOLANT)+" C\nTensão: "+cockpitSensor(Obd.VOLT)+" V\nConsumo: "+cockpitSensor(Obd.CONSUMPTION)+" L/100 km\nVazão: "+cockpitSensor(Obd.FUEL_H)+" L/h\n-- indica leitura indisponível.\nRegistro instantâneo; não é laudo mecânico.";
         try{java.io.File dir=getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);if(dir==null)dir=getFilesDir();dir.mkdirs();java.io.File f=new java.io.File(dir,"diagnostico-"+System.currentTimeMillis()+".pdf");android.graphics.pdf.PdfDocument pdf=new android.graphics.pdf.PdfDocument();try{android.graphics.pdf.PdfDocument.Page page=pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(0xff172334);p.setTextSize(15);int y=50;for(String line:report.split("\n")){page.getCanvas().drawText(line,32,y,p);y+=30;}pdf.finishPage(page);try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){pdf.writeTo(out);}}finally{pdf.close();}new AlertDialog.Builder(this).setTitle("PDF salvo").setMessage(f.getAbsolutePath()).setPositiveButton("OK",null).show();}catch(Exception e){toast("Não foi possível gerar PDF");}
     }
+    private void inspectFactoryServices(){
+        final StringBuilder report=new StringBuilder("Android "+android.os.Build.VERSION.RELEASE+"\nModelo: "+android.os.Build.MODEL+"\n\n");
+        new Thread(()->{
+            try{
+                PackageManager pm=getPackageManager();
+                for(android.content.pm.PackageInfo pi:pm.getInstalledPackages(PackageManager.GET_SERVICES)){
+                    if(pi.applicationInfo==null||(pi.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)==0)continue;
+                    String label=pi.applicationInfo.loadLabel(pm).toString();
+                    String key=(pi.packageName+" "+label).toLowerCase(java.util.Locale.ROOT);
+                    if(!key.matches(".*(canbus|can.bus|tpms|tire|tyre|mcu|camera|reverse|vehicle|carinfo|raise|fyt|k2401|nwd|carservice).*"))continue;
+                    report.append(label).append(" — ").append(pi.packageName).append('\n');
+                    if(pi.services!=null)for(android.content.pm.ServiceInfo si:pi.services)report.append("  ").append(si.name).append(" | exportado: ").append(si.exported).append(" | permissão: ").append(si.permission==null?"nenhuma declarada":si.permission).append('\n');
+                }
+            }catch(Exception e){report.append("Falha na inspeção: ").append(e.getClass().getSimpleName());}
+            h.post(()->{if(isFinishing())return;TextView t=new TextView(this);t.setText(report.toString());t.setTextIsSelectable(true);android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(t);new AlertDialog.Builder(this).setTitle("Serviços de fábrica — somente leitura").setView(scroll).setPositiveButton("Copiar relatório",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("Serviços K2401",report.toString()));}).setNegativeButton("Fechar",null).show();});
+        }).start();
+    }
     private void openAccessoryHub(){
-        new AlertDialog.Builder(this).setTitle("Acessórios automotivos").setItems(new String[]{"CANBUS — aplicativo do fabricante","TPMS — aplicativo do fabricante","Câmera de ré — aplicativo do fabricante","Equalizador local","Assistente offline","Exportar diagnóstico PDF"},(d,w)->{if(w<3)pickAccessoryApp(w);else if(w==3)openUltimateEqualizer();else if(w==4)openOfflineAssistant();else exportUltimatePdf();}).setNegativeButton("Fechar",null).show();
+        new AlertDialog.Builder(this).setTitle("Acessórios automotivos").setItems(new String[]{"CANBUS — aplicativo do fabricante","TPMS — aplicativo do fabricante","Câmera de ré — aplicativo do fabricante","Equalizador local","Assistente offline","Exportar diagnóstico PDF","Identificar serviços CANBUS / TPMS / câmera"},(d,w)->{if(w<3)pickAccessoryApp(w);else if(w==3)openUltimateEqualizer();else if(w==4)openOfflineAssistant();else if(w==5)exportUltimatePdf();else inspectFactoryServices();}).setNegativeButton("Fechar",null).show();
     }
     private void pickAccessoryApp(final int type){
         final String key="accessory_package_"+type;final String saved=prefs.getString(key,"");
