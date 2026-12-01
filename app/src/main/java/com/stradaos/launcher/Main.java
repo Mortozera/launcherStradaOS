@@ -465,6 +465,7 @@ public class Main extends Activity {
 
     @Override
     protected void onDestroy() {
+        releaseLocalPlayer();
         removeWelcome();
         try { if (welcomeVoice != null) welcomeVoice.shutdown(); } catch (Throwable ignored) { }
         try { getContentResolver().unregisterContentObserver(brightObs); } catch (Throwable ignored) { }
@@ -10564,6 +10565,15 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 918) {
+            if (res == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    for (int j=0; j<data.getClipData().getItemCount(); j++) addLocalTrack(data.getClipData().getItemAt(j).getUri());
+                } else addLocalTrack(data.getData());
+                showLocalPlaylist();
+            }
+            return;
+        }
         if (req == REQ_HOME) { homeResult(); return; }
         if (req == REQ_BTEXP_CREATE) {
             if (res == RESULT_OK && data != null && data.getData() != null) btExportDocument(data.getData());
@@ -14564,6 +14574,80 @@ public class Main extends Activity {
         return String.format(java.util.Locale.US, "%.1f", sensor.value);
     }
 
+    private android.media.MediaPlayer localPlayer;
+    private int localIndex = -1;
+    private org.json.JSONArray localTracks() {
+        try { return new org.json.JSONArray(prefs.getString("local_playlist", "[]")); }
+        catch (Exception e) { return new org.json.JSONArray(); }
+    }
+    private void addLocalTrack(Uri uri) {
+        if (uri == null) return;
+        try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (Exception e) { toast("Arquivo sem permissão permanente"); return; }
+        org.json.JSONArray a = localTracks();
+        for (int j=0;j<a.length();j++) if (uri.toString().equals(a.optString(j))) return;
+        a.put(uri.toString());
+        prefs.edit().putString("local_playlist", a.toString()).apply();
+    }
+    private String localTrackName(String value) {
+        android.database.Cursor c = null;
+        try {
+            c = getContentResolver().query(Uri.parse(value), new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null,null,null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) {} finally { if(c != null)c.close(); }
+        return Uri.parse(value).getLastPathSegment();
+    }
+    private void releaseLocalPlayer() {
+        if (localPlayer != null) { localPlayer.release(); localPlayer = null; }
+    }
+    private void playLocalTrack(int index) {
+        org.json.JSONArray a = localTracks();
+        if (index < 0 || index >= a.length()) return;
+        releaseLocalPlayer();
+        localIndex = index;
+        try {
+            localPlayer = new android.media.MediaPlayer();
+            localPlayer.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
+            localPlayer.setDataSource(this, Uri.parse(a.optString(index)));
+            localPlayer.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
+                public void onPrepared(android.media.MediaPlayer p) { if (p == localPlayer) p.start(); }
+            });
+            localPlayer.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                public void onCompletion(android.media.MediaPlayer p) { if (p == localPlayer) playLocalTrack(localIndex+1); }
+            });
+            localPlayer.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                public boolean onError(android.media.MediaPlayer p,int what,int extra) { if(p==localPlayer) releaseLocalPlayer(); toast("Erro ao reproduzir arquivo"); return true; }
+            });
+            localPlayer.prepareAsync();
+        } catch(Exception e) { releaseLocalPlayer(); toast("Não foi possível abrir a música"); }
+    }
+    private void showLocalPlaylist() {
+        final org.json.JSONArray a = localTracks();
+        String[] labels = new String[a.length()+4];
+        labels[0]="Adicionar músicas"; labels[1]="Play / pausa"; labels[2]="Próxima"; labels[3]="Limpar playlist";
+        for(int j=0;j<a.length();j++) labels[j+4]=localTrackName(a.optString(j));
+        new android.app.AlertDialog.Builder(this).setTitle("Playlist local").setItems(labels,new DialogInterface.OnClickListener(){
+            public void onClick(DialogInterface d,int w){
+                if(w==0){
+                    if(android.os.Build.VERSION.SDK_INT<19){toast("Playlist requer Android 4.4 ou superior");return;}
+                    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.setType("audio/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    try{startActivityForResult(i,918);}catch(Exception e){toast("Seletor de arquivos indisponível");}
+                }else if(w==1){
+                    if(localPlayer==null)playLocalTrack(Math.max(0,localIndex));
+                    else try{if(localPlayer.isPlaying())localPlayer.pause();else localPlayer.start();}catch(Exception ignored){}
+                }else if(w==2){playLocalTrack(localIndex+1);}
+                else if(w==3){
+                    releaseLocalPlayer();localIndex=-1;
+                    if(android.os.Build.VERSION.SDK_INT>=19)for(int j=0;j<a.length();j++)try{getContentResolver().releasePersistableUriPermission(Uri.parse(a.optString(j)),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+                    prefs.edit().remove("local_playlist").apply();
+                }else playLocalTrack(w-4);
+            }
+        }).setNegativeButton("Fechar",null).show();
+    }
+
     private void openCockpit() {
         final LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -14593,11 +14677,17 @@ public class Main extends Activity {
         }
         panel.addView(controls);
         android.widget.Button musicApp = new android.widget.Button(this);
-        musicApp.setText("Abrir player / playlists");
+        musicApp.setText("Playlist local");
         musicApp.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { openMusicApp(); }
+            public void onClick(View v) { showLocalPlaylist(); }
         });
         panel.addView(musicApp);
+        android.widget.Button elm = new android.widget.Button(this);
+        elm.setText("Conectar ELM327");
+        elm.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { obdDialogs().pickAdapter(); }
+        });
+        panel.addView(elm);
         android.widget.Switch home = new android.widget.Switch(this);
         home.setText("Atalho Cockpit na tela inicial");
         home.setTextColor(0xffffffff);
