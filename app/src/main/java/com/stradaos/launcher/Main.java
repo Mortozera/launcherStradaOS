@@ -8168,6 +8168,43 @@ public class Main extends Activity {
     private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
     private boolean hdPreviewLight=false;
     private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
+    private void pickMtzIcons(){
+        Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(i,7404);}catch(Exception e){toast("Seletor indisponível");}
+    }
+    private void importMtzIcons(final Uri uri){
+        new Thread(()->{
+            try{
+                final java.util.Map<String,Bitmap> images=MtzIcons.read(getContentResolver().openInputStream(uri));
+                Intent query=new Intent(Intent.ACTION_MAIN);query.addCategory(Intent.CATEGORY_LAUNCHER);
+                final java.util.List<ResolveInfo> apps=getPackageManager().queryIntentActivities(query,0);
+                h.post(()->{
+                    android.widget.LinearLayout panel=new android.widget.LinearLayout(this);panel.setOrientation(1);
+                    final java.util.Map<String,Bitmap> selected=new java.util.LinkedHashMap<>();
+                    for(ResolveInfo app:apps){
+                        String pkg=app.activityInfo.packageName,cls=app.activityInfo.name;
+                        Bitmap b=MtzIcons.match(images,pkg,cls);if(b==null)continue;
+                        String key=AppIcons.key(pkg,cls);selected.put(key,b);
+                        android.widget.LinearLayout line=new android.widget.LinearLayout(this);
+                        android.widget.ImageView iv=new android.widget.ImageView(this);iv.setImageBitmap(b);
+                        line.addView(iv,new android.widget.LinearLayout.LayoutParams(64,64));
+                        android.widget.CheckBox check=new android.widget.CheckBox(this);check.setText(app.loadLabel(getPackageManager()));check.setChecked(true);
+                        check.setOnCheckedChangeListener((button,checked)->{if(checked)selected.put(key,b);else selected.remove(key);});
+                        line.addView(check);panel.addView(line);
+                    }
+                    if(selected.isEmpty()){toast("Nenhum ícone corresponde aos aplicativos instalados");return;}
+                    android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+                    new AlertDialog.Builder(this).setTitle("Ícones MTZ — substituir ícones personalizados selecionados").setView(scroll)
+                        .setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,w)->{
+                            int saved=0;for(java.util.Map.Entry<String,Bitmap> item:selected.entrySet()){
+                                try{AppIcons.save(this,item.getKey(),true,item.getValue(),null);saved++;}catch(Exception ignored){}
+                            }
+                            rebuild();toast("Ícones aplicados: "+saved+" / "+selected.size());
+                        }).show();
+                });
+            }catch(Exception e){h.post(()->toast("Pacote MTZ inválido ou incompatível"));}
+        }).start();
+    }
     private int xtMtzFontSlot=-1;
     private final java.util.HashMap<Integer,Typeface> xtMtzFonts=new java.util.HashMap<>();
     private void pickXtMtzFont(int n){
@@ -8447,6 +8484,7 @@ public class Main extends Activity {
         refreshHdCatalog();
         LinearLayout options=section(body,"Personalização HD");
         row(options,"ThemeHub online","Pesquisar catálogo público e visualizar miniaturas",null,()->showThemeHubNative());
+        row(options,"Importar ícones MTZ","Pré-visualizar e aplicar ícones aos aplicativos",null,()->pickMtzIcons());
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
@@ -8466,6 +8504,7 @@ public class Main extends Activity {
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
             android.widget.Button onlineMtz=new android.widget.Button(this);onlineMtz.setText("Baixar MTZ por link");onlineMtz.setOnClickListener(v->downloadXtMtzUrl(n));cell.addView(onlineMtz);
             java.io.File cachedMtz=new java.io.File(getFilesDir(),"xt-downloaded-"+n+".mtz");
+            if(cachedMtz.exists()){android.widget.Button iconsButton=new android.widget.Button(this);iconsButton.setText("Ícones do MTZ baixado");iconsButton.setOnClickListener(v->importMtzIcons(Uri.fromFile(cachedMtz)));cell.addView(iconsButton);}
             if(cachedMtz.exists()){android.widget.Button cachedButton=new android.widget.Button(this);cachedButton.setText("Importar MTZ baixado");cachedButton.setOnClickListener(v->importXtMtz(Uri.fromFile(cachedMtz),n));cell.addView(cachedButton);}
             android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));cell.addView(mtz);
             android.widget.Button font=new android.widget.Button(this);font.setText("Importar fonte MTZ");font.setOnClickListener(v->pickXtMtzFont(n));cell.addView(font);
@@ -10981,6 +11020,7 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if(req==7404){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importMtzIcons(data.getData());return;}
         if(req==7403){int n=xtMtzFontSlot;xtMtzFontSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtzFont(data.getData(),n);return;}
         if(req==7402){int n=xtMtzSlot;xtMtzSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtz(data.getData(),n);return;}
         if(req==7401){int n=xtWallpaperSlot;xtWallpaperSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)previewXtWallpaper(data.getData(),n);return;}
