@@ -1362,6 +1362,7 @@ public class Main extends Activity {
         attachUltimateThemeDecor();
         attachLiteDashWallpaper();
         attachSceneTheme();
+        attachJeepTheme();
     }
 
     private void build0(int W, int H) {
@@ -14748,12 +14749,77 @@ public class Main extends Activity {
         liteDash.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openLiteDashGallery();}});
         panel.addView(liteDash);
         android.widget.Button scenes=new android.widget.Button(this);scenes.setText("Coleção: 50 cenários 3D");scenes.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openSceneGallery();}});panel.addView(scenes);
+        android.widget.Button jeep=new android.widget.Button(this);jeep.setText("Jeep Renegade 3D Edition");jeep.setOnClickListener(v->{dialog.dismiss();openJeepGallery();});panel.addView(jeep);
         dialog.setButton(DialogInterface.BUTTON_POSITIVE,"Temas 3D",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSpatialThemes();}});
         dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Editor avançado",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openVisualEditor();}});dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
     }
 
     private static final String[] SCENE_NAMES={"Executive Gold","Midnight Sedan","Titanium GT","Royal Emerald","Black Diamond","Copper Luxury","Silver Motion","Blue Executive","Ruby Drive","Pearl Edition","Cyber City","Neon Portal","Quantum Grid","Hologram","Laser Tunnel","Digital Rain","Plasma Core","Cyber Orbit","Future Wave","Neon Matrix","Carbon Track","Redline","Race Circuit","Turbo Blue","Drift Sunset","GT Racing","Speed Grid","Orange Apex","Rally Pulse","Checkered Night","Alpine Peaks","Desert Dunes","Forest Valley","Ocean Horizon","Aurora Sky","Saturn Rings","Galaxy Spiral","Lunar Surface","Solar Orbit","Nebula","Jeep Trail","Rock Canyon","Mountain Pass","Sand Rally","Mud Terrain","Glass Cube","Metal Crystal","Floating Rings","Geometric Wave","Minimal Sphere"};
     private static final int[] SCENE_COLORS={0xffeab54f,0xff64748b,0xffb9c5d3,0xff34d399,0xffa8b4c8,0xffd97745,0xffcbd5e1,0xff60a5fa,0xfffb7185,0xffe2e8f0,0xff22d3ee,0xffd946ef,0xff38bdf8,0xff5eead4,0xfff472b6,0xff4ade80,0xfffb923c,0xff818cf8,0xff2dd4bf,0xffa3e635,0xffef4444,0xfff43f5e,0xfffacc15,0xff38bdf8,0xfffb7185,0xfff97316,0xff22d3ee,0xfffb923c,0xff84cc16,0xffe5e7eb,0xff93c5fd,0xfffbbf24,0xff4ade80,0xff38bdf8,0xffa78bfa,0xfffcd34d,0xffc084fc,0xffcbd5e1,0xfffb923c,0xff818cf8,0xff84cc16,0xffd97745,0xff94a3b8,0xfffbbf24,0xffa3a36b,0xff67e8f9,0xffcbd5e1,0xffa78bfa,0xff2dd4bf,0xffe2e8f0};
+
+    private static final String[] JEEP_THEMES={"Premium Black","Cyber Jeep","Off-Road Adventure","Desert Edition","Red Sport","Arctic White","Aurora Edition","Holographic Jeep","Night City","Minimal White"};
+    private static final int[] JEEP_COLORS={0xffeab54f,0xff22d3ee,0xff84cc16,0xfffbbf24,0xffef4444,0xff93c5fd,0xff34d399,0xff38bdf8,0xffa78bfa,0xffcbd5e1};
+    private void openJeepGallery(){
+        final LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        final AlertDialog d=new AlertDialog.Builder(this).create();
+        for(int i=0;i<10;i+=2){
+            LinearLayout row=new LinearLayout(this);
+            for(int j=i;j<i+2;j++){
+                final int n=j;LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);
+                View preview=new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);protected void onDraw(android.graphics.Canvas c){drawJeepScene(c,p,getWidth(),getHeight(),n,.12f,0xfff5f5f5,true);}};
+                tile.addView(preview,new LinearLayout.LayoutParams(-1,(int)(100*getResources().getDisplayMetrics().density)));
+                TextView label=new TextView(this);label.setText(JEEP_THEMES[j]);label.setGravity(Gravity.CENTER);tile.addView(label);
+                row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
+                tile.setOnClickListener(new View.OnClickListener(){public void onClick(View v){prefs.edit().putInt("jeep_theme",n+1).putInt("scene_theme",0).putInt("litedash_theme",0).putInt("ultimate_theme",0).putInt("accent",JEEP_COLORS[n]).putInt("control_accent",JEEP_COLORS[n]).apply();applyAccent();rebuild();d.dismiss();}});
+            }panel.addView(row);
+        }
+        android.widget.Switch rotate=new android.widget.Switch(this);rotate.setText("Rotação automática");rotate.setChecked(prefs.getBoolean("jeep_rotate",false));panel.addView(rotate);
+        rotate.setOnCheckedChangeListener((b,v)->{prefs.edit().putBoolean("jeep_rotate",v).apply();rebuild();});
+        android.widget.Switch lights=new android.widget.Switch(this);lights.setText("Faróis acesos");lights.setChecked(prefs.getBoolean("jeep_lights",true));panel.addView(lights);
+        lights.setOnCheckedChangeListener((b,v)->{prefs.edit().putBoolean("jeep_lights",v).apply();rebuild();});
+        android.widget.Button paint=new android.widget.Button(this);paint.setText("Cor da carroceria");panel.addView(paint);
+        paint.setOnClickListener(v->new AlertDialog.Builder(this).setItems(new String[]{"Branco","Preto","Prata","Vermelho"},(a,b)->{prefs.edit().putInt("jeep_paint",new int[]{0xfff5f5f5,0xff25282d,0xffaab4bf,0xffb91c1c}[b]).apply();rebuild();}).show());
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);d.setTitle("Jeep Renegade 3D Edition");d.setView(scroll);
+        d.setButton(DialogInterface.BUTTON_NEUTRAL,"Desativar",(a,b)->{prefs.edit().putInt("jeep_theme",0).apply();rebuild();});d.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);d.show();
+    }
+    private void attachJeepTheme(){
+        final int n=prefs.getInt("jeep_theme",0)-1;if(n<0||n>=10)return;
+        View scene=new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);protected void onDraw(android.graphics.Canvas c){
+            if(!isShown())return;boolean rotate=prefs.getBoolean("jeep_rotate",false);
+            drawJeepScene(c,p,getWidth(),getHeight(),n,rotate?(SystemClock.elapsedRealtime()%24000)/24000f:.12f,prefs.getInt("jeep_paint",0xfff5f5f5),prefs.getBoolean("jeep_lights",true));
+            if(rotate)postInvalidateDelayed(125);
+        }};scene.setClickable(false);scene.setFocusable(false);root.addView(scene,0,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void drawJeepScene(android.graphics.Canvas c,android.graphics.Paint p,float w,float h,int n,float t,int body,boolean lights){
+        if(w<=0||h<=0)return;
+        drawScene(c,p,w,h,new int[]{0,11,40,31,21,30,34,45,10,49}[n],JEEP_COLORS[n],t);
+        // Original low-poly SUV mesh: body, cabin, four wheels, grille and lamps.
+        java.util.ArrayList<float[]> faces=new java.util.ArrayList<>();
+        jeepBox(faces,-1.9f,-.45f,-.85f,1.9f,.32f,.85f,body);
+        jeepBox(faces,-.95f,.32f,-.79f,1.18f,1.15f,.79f,body);
+        jeepBox(faces,-.88f,.48f,-.81f,1.1f,.99f,.81f,0xff263b4b);
+        jeepBox(faces,-.98f,1.01f,-.83f,1.18f,1.15f,.83f,body);
+        for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
+            float x=axle*1.22f,z=side*.86f;
+            for(int k=0;k<16;k++){double a=k*Math.PI/8,b=(k+1)*Math.PI/8;float x1=x+.48f*(float)Math.cos(a),y1=-.42f+.48f*(float)Math.sin(a),x2=x+.48f*(float)Math.cos(b),y2=-.42f+.48f*(float)Math.sin(b);
+                faces.add(new float[]{x1,y1,z-.17f,x2,y2,z-.17f,x2,y2,z+.17f,x1,y1,z+.17f,Float.intBitsToFloat(0xff15181c)});
+                faces.add(new float[]{x,-.42f,z+side*.18f,x1,y1,z+side*.18f,x2,y2,z+side*.18f,x,-.42f,z+side*.18f,Float.intBitsToFloat(k%2==0?0xff59616a:0xff252a30)});
+            }
+        }
+        for(int k=0;k<7;k++){float z=-.45f+k*.15f;jeepBox(faces,1.9f,-.05f,z,1.94f,.24f,z+.07f,0xff20252b);}
+        for(int side=-1;side<=1;side+=2)jeepBox(faces,1.9f,.04f,side*.65f-.12f,1.96f,.25f,side*.65f+.12f,lights?0xfffff4cb:0xff87949f);
+        final double a=t*Math.PI*2,co=Math.cos(a),si=Math.sin(a);
+        java.util.Collections.sort(faces,(f,g)->Double.compare(jeepDepth(g,co,si),jeepDepth(f,co,si)));
+        float scale=Math.min(w/6f,h/4.5f);p.setStyle(android.graphics.Paint.Style.FILL);
+        for(float[] f:faces){android.graphics.Path path=new android.graphics.Path();for(int k=0;k<12;k+=3){double x=f[k]*co+f[k+2]*si,z=-f[k]*si+f[k+2]*co;double q=7/(7+z);float px=w*.5f+(float)(x*q)*scale,py=h*.57f-(float)((f[k+1]+z*.28)*q)*scale;if(k==0)path.moveTo(px,py);else path.lineTo(px,py);}path.close();p.setColor(Float.floatToRawIntBits(f[12]));c.drawPath(path,p);}
+    }
+    private double jeepDepth(float[] f,double co,double si){double z=0;for(int k=0;k<12;k+=3)z+=-f[k]*si+f[k+2]*co;return z/4;}
+    private void jeepBox(java.util.ArrayList<float[]> faces,float x,float y,float z,float X,float Y,float Z,int color){
+        float[][] v={{x,y,z},{X,y,z},{X,Y,z},{x,Y,z},{x,y,Z},{X,y,Z},{X,Y,Z},{x,Y,Z}};
+        int[][] sides={{0,1,2,3},{4,5,6,7},{0,4,7,3},{1,5,6,2},{3,2,6,7},{0,1,5,4}};
+        for(int i=0;i<6;i++){float[] f=new float[13];for(int k=0;k<4;k++)System.arraycopy(v[sides[i][k]],0,f,k*3,3);float shade=i==4?1f:i==0||i==3?.83f:.65f;f[12]=Float.intBitsToFloat(android.graphics.Color.rgb((int)(android.graphics.Color.red(color)*shade),(int)(android.graphics.Color.green(color)*shade),(int)(android.graphics.Color.blue(color)*shade)));faces.add(f);}
+    }
+
     private void openSceneGallery(){
         final LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(12,12,12,12);
         final AlertDialog d=new AlertDialog.Builder(this).create();
