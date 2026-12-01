@@ -1358,7 +1358,7 @@ public class Main extends Activity {
     private void build(int W, int H) {
         build0(W, H);
         attachVehicle();
-        if (prefs.getInt("hd_theme",0)>0) { attachHdPhoto(); return; }
+        if (prefs.getInt("hd_theme",0)>0) { attachHdPhoto(); attachXtSmartDock(); return; }
         if (prefs.getBoolean("advanced_customization_enabled", false)) {
             attachCockpitShortcut();
             attachUltimateResources();
@@ -8149,6 +8149,17 @@ public class Main extends Activity {
     private boolean hdPreviewLight=false;
     private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
     private Bitmap hdPhoto(int n){return android.graphics.BitmapFactory.decodeFile(hdPhotoFile(n).getAbsolutePath());}
+    private void attachXtSmartDock(){
+        if(!prefs.getBoolean("xt_smart_dock",false))return;
+        final int z=Math.max(40,(int)(48*s));
+        TextView button=new TextView(this);button.setText("⋮");button.setTextColor(TEXT);button.setGravity(Gravity.CENTER);button.setTextSize(24);
+        button.setContentDescription("Abrir atalhos Smart Dock");button.setBackground(xtSurface(CARD,true));
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(z,z,Gravity.RIGHT|Gravity.CENTER_VERTICAL);lp.rightMargin=(int)(8*s);
+        root.addView(button,lp);
+        button.setOnClickListener(v->{int count=Math.max(1,dockCount);String[] names=new String[count];for(int i=0;i<count;i++)names[i]=dockName(i);
+            new AlertDialog.Builder(this).setTitle("Smart Dock").setItems(names,(d,i)->runDock(i)).setNegativeButton("Fechar",null).show();});
+        button.setOnLongClickListener(v->{prefs.edit().putBoolean("xt_smart_dock",false).apply();rebuild();return true;});
+    }
     private void attachHdPhoto(){
         int n=prefs.getInt("hd_theme",0)-1;if(n<0||n>=HD_NAMES.length)return;
         Bitmap photo=hdPhoto(n);if(photo==null)return;
@@ -12192,6 +12203,21 @@ public class Main extends Activity {
     private void catLook(LinearLayout body) {
         LinearLayout hd=section(body,"Temas e personalização HD");
         row(hd,"Abrir galeria de temas HD","16 estilos, prévias e fundos personalizados",null,()->{styleTab=2;showSettings(C_STYLE);});
+        row(hd,"Salvar perfil XT","Cópia local das preferências visuais",null,()->{
+            int n=xtStyle();if(n==0){toast("Selecione um tema XT primeiro");return;}
+            prefs.edit().putInt("xt_backup_theme",n).putBoolean("xt_backup_light",LIGHT).putInt("xt_backup_opacity",prefs.getInt("hd_opacity",45)).apply();
+            toast("Perfil XT salvo neste dispositivo");
+        });
+        row(hd,"Restaurar perfil XT","Recupera tema, modo claro/escuro e intensidade",null,()->{
+            int n=prefs.getInt("xt_backup_theme",0);
+            if(n<1||n>HD_NAMES.length){toast("Nenhum perfil XT salvo");return;}
+            prefs.edit().putInt("hd_opacity",prefs.getInt("xt_backup_opacity",45)).apply();
+            applyHd(n-1,prefs.getBoolean("xt_backup_light",false));
+        });
+        row(hd,"Smart Dock no painel","Atalho flutuante dentro do launcher",null,()->{
+            boolean enabled=!prefs.getBoolean("xt_smart_dock",false);
+            prefs.edit().putBoolean("xt_smart_dock",enabled).apply();rebuild();showSettings(settingsCat);
+        });
         LinearLayout extra=section(body,"Personalização avançada");
         row(extra,"Temas 3D opcionais",prefs.getBoolean("optional_3d_enabled",false)?"Ativados":"Desativados",null,()->toggleOptionalAppearance("optional_3d_enabled","Temas 3D"));
         row(extra,"Personalização avançada opcional",prefs.getBoolean("advanced_customization_enabled",false)?"Ativada":"Desativada",null,()->toggleOptionalAppearance("advanced_customization_enabled","Personalização avançada"));
