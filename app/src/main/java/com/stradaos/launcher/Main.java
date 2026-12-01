@@ -4047,6 +4047,26 @@ public class Main extends Activity {
             place(card, prev, bx, (cardH - bs) / 2, bs, bs);
             place(card, play, bx + bs + gap, (cardH - ps) / 2, ps, ps);
             place(card, next, bx + bs + gap + ps + gap, (cardH - bs) / 2, bs, bs);
+        } else if (xtStyle()>0 && audW>=190 && cardH>=270) {
+            int style=xtStyle();
+            boolean left=style==3||style==4||style==10||style==13||style==15;
+            boolean compact=style==2||style==6||style==9||style==16;
+            float pad=14, bw=audW-2*pad, ps=Math.min(compact?68:78,bw*.34f), bs=Math.min(54,bw*.24f), gap=Math.max(4,(bw-ps-2*bs)/4);
+            float by=cardH-ps-16, ty=by-76;
+            float art=Math.max(40,Math.min(bw,ty-48));
+            if(left && audW>=250){art=Math.min(art,bw*.38f);place(card,playerArt,pad,48,art,art);}
+            else place(card,playerArt,(audW-art)/2,38,art,art);
+            float tx=left&&audW>=250?pad+art+8:pad, tw=audW-tx-pad;
+            trackTv=tv("Sem reprodução",compact?16:19,TEXT,true);
+            artistTv=tv("Rádio, Bluetooth ou USB",13,MUTED,false);
+            timePosTv=tv("",12,HD_ACCENTS[style-1],false);
+            for(TextView t:new TextView[]{trackTv,artistTv,timePosTv}){t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setGravity(left?Gravity.LEFT:Gravity.CENTER);}
+            place(card,trackTv,tx,ty,tw,25);place(card,artistTv,tx,ty+26,tw,20);place(card,timePosTv,pad,ty+49,bw,20);
+            prev=circleIcon("skip_previous",bs,bs*.48f,BTN);
+            play=circleIcon("play_arrow",ps,ps*.48f,HD_ACCENTS[style-1]);
+            next=circleIcon("skip_next",bs,bs*.48f,BTN);
+            float x=(audW-2*bs-ps-2*gap)/2;
+            place(card,prev,x,by+(ps-bs)/2,bs,bs);place(card,play,x+bs+gap,by,ps,ps);place(card,next,x+bs+gap+ps+gap,by+(ps-bs)/2,bs,bs);
         } else if (tallPlayer) {
             boolean big = audW >= 290, low = cardH < 380;
             float bs = low ? 52 : big ? 66 : 60, ps = low ? 66 : big ? 86 : 76, gap = big ? 12 : 10;
