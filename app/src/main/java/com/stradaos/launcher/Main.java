@@ -8168,6 +8168,37 @@ public class Main extends Activity {
     private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
     private boolean hdPreviewLight=false;
     private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
+    private int xtMtzSlot=-1;
+    private void pickXtMtz(int n){
+        xtMtzSlot=n;Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(i,7402);}catch(Exception e){toast("Seletor indisponível");}
+    }
+    private void importXtMtz(final Uri uri,final int n){
+        new AlertDialog.Builder(this).setTitle("Importar fundo MTZ").setMessage("Use somente arquivos autorizados. Apenas imagens serão extraídas.").setNegativeButton("Cancelar",null).setPositiveButton("Importar",(d,w)->new Thread(()->{
+            java.io.File tmp=new java.io.File(getCacheDir(),"xt-mtz-"+System.nanoTime()+".jpg");
+            try{
+                byte[] found=null;long total=0;int count=0;
+                try(java.io.InputStream raw=getContentResolver().openInputStream(uri);java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(raw)){
+                    java.util.zip.ZipEntry e;byte[] buf=new byte[8192];
+                    while((e=zip.getNextEntry())!=null){
+                        if(++count>2048)throw new java.io.IOException();
+                        String name=e.getName().toLowerCase(java.util.Locale.ROOT);
+                        boolean wanted=!e.isDirectory()&&name.matches("wallpaper/(default_wallpaper|home_wallpaper)\\.(jpg|jpeg|png|webp)");
+                        java.io.ByteArrayOutputStream out=wanted?new java.io.ByteArrayOutputStream():null;int len;
+                        while((len=zip.read(buf))!=-1){total+=len;if(total>100L*1024*1024)throw new java.io.IOException();if(wanted){if(out.size()+len>16*1024*1024)throw new java.io.IOException();out.write(buf,0,len);}}
+                        if(wanted){found=out.toByteArray();break;}zip.closeEntry();
+                    }
+                }
+                if(found==null)throw new java.io.IOException();
+                android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(found,0,found.length,o);
+                if(o.outWidth<=0||o.outHeight<=0||o.outWidth>20000||o.outHeight>20000)throw new java.io.IOException();
+                o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1920)o.inSampleSize*=2;o.inJustDecodeBounds=false;
+                Bitmap b=android.graphics.BitmapFactory.decodeByteArray(found,0,found.length,o);if(b==null)throw new java.io.IOException();
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){if(!b.compress(Bitmap.CompressFormat.JPEG,90,out))throw new java.io.IOException();}finally{b.recycle();}
+                h.post(()->{try{previewXtWallpaper(Uri.fromFile(tmp),n);}finally{tmp.delete();}});
+            }catch(Exception e){tmp.delete();h.post(()->toast("MTZ inválido ou sem fundo compatível"));}
+        }).start()).show();
+    }
     private int xtWallpaperSlot=-1;
     private void pickXtWallpaper(int n){
         xtWallpaperSlot=n;
@@ -8343,6 +8374,7 @@ public class Main extends Activity {
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
+            android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));cell.addView(mtz);
             android.widget.Button local=new android.widget.Button(this);local.setText("Importar fundo");local.setOnClickListener(v->pickXtWallpaper(n));cell.addView(local);
             if(hdPhotoFile(n).exists()){android.widget.Button clear=new android.widget.Button(this);clear.setText("Remover fundo");clear.setOnClickListener(v->{new AlertDialog.Builder(this).setTitle("Remover fundo deste tema?").setPositiveButton("Remover",(d,w)->{if(hdPhotoFile(n).delete()){rebuild();showSettings(C_STYLE);}else toast("Não foi possível remover");}).setNegativeButton("Cancelar",null).show();});cell.addView(clear);}
             android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar":"Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
@@ -10853,6 +10885,7 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if(req==7402){int n=xtMtzSlot;xtMtzSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtz(data.getData(),n);return;}
         if(req==7401){int n=xtWallpaperSlot;xtWallpaperSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)previewXtWallpaper(data.getData(),n);return;}
         if(req>=9300&&req<=9302){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importUltimateResource(data.getData(),req-9300);return;}
         if (req == 919) {
