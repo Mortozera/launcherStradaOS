@@ -8547,10 +8547,48 @@ public class Main extends Activity {
                 try(java.io.FileOutputStream out=new java.io.FileOutputStream(photo)){if(!b.compress(Bitmap.CompressFormat.JPEG,90,out))throw new java.io.IOException();}finally{b.recycle();}
                 java.io.File dest=new java.io.File(getFilesDir(),"xt-downloaded-"+slot+".mtz");
                 if(!temp.renameTo(dest)||!photo.renameTo(hdPhotoFile(slot)))throw new java.io.IOException("Falha ao salvar");
-                h.post(()->{done.run();if(isFinishing())return;applyHd(slot,LIGHT);toast("Tema aplicado: "+name+" — fundo instalado; outros recursos disponíveis no MTZ baixado");});
+                final String resources=applyCatalogResources(dest,slot);
+                h.post(()->{done.run();if(isFinishing())return;xtMtzFonts.remove(slot);applyHd(slot,LIGHT);toast("Tema aplicado: "+name+" — "+resources);});
             }catch(Exception e){h.post(()->{done.run();toast("Não foi possível aplicar: "+e.getMessage());});}
             finally{if(temp!=null)temp.delete();if(photo!=null)photo.delete();}
         }).start();
+    }
+    private String applyCatalogResources(java.io.File pack,int slot){
+        StringBuilder report=new StringBuilder("fundo");
+        java.io.File font=null;
+        try(java.util.zip.ZipFile zip=new java.util.zip.ZipFile(pack)){
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries=zip.entries();
+            while(entries.hasMoreElements()){
+                java.util.zip.ZipEntry e=entries.nextElement();String n=e.getName().toLowerCase(java.util.Locale.ROOT);
+                if(e.isDirectory()||!n.startsWith("fonts/")||!(n.endsWith(".ttf")||n.endsWith(".otf")))continue;
+                font=java.io.File.createTempFile("themehub-font-",".tmp",getFilesDir());
+                try(java.io.InputStream in=zip.getInputStream(e);java.io.FileOutputStream out=new java.io.FileOutputStream(font)){byte[] b=new byte[8192];int k;long total=0;while((k=in.read(b))!=-1){total+=k;if(total>12L*1024*1024)throw new java.io.IOException();out.write(b,0,k);}}
+                Typeface.createFromFile(font);
+                if(!font.renameTo(new java.io.File(getFilesDir(),"xt-font-"+slot)))throw new java.io.IOException();
+                report.append(", fonte");break;
+            }
+        }catch(Exception e){report.append(", fonte incompatível");}finally{if(font!=null)font.delete();}
+        try{
+            java.util.Map<String,Bitmap> images=MtzIcons.read(new java.io.FileInputStream(pack));
+            Intent query=new Intent(Intent.ACTION_MAIN);query.addCategory(Intent.CATEGORY_LAUNCHER);
+            int saved=0;
+            for(ResolveInfo app:getPackageManager().queryIntentActivities(query,0)){
+                String pkg=app.activityInfo.packageName,cls=app.activityInfo.name;Bitmap b=MtzIcons.match(images,pkg,cls);
+                if(b!=null){try{AppIcons.save(this,AppIcons.key(pkg,cls),true,b,null);saved++;}catch(Exception ignored){}}
+            }
+            if(saved>0)report.append(", ").append(saved).append(" ícones");
+        }catch(Exception e){report.append(", ícones incompatíveis");}
+        java.io.File widget=null;
+        try{
+            Bitmap art=MtzWidget.read(new java.io.FileInputStream(pack));
+            if(art!=null){
+                widget=java.io.File.createTempFile("themehub-widget-",".png",getFilesDir());
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(widget)){if(!art.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();}
+                if(!widget.renameTo(mtzWidgetFile()))throw new java.io.IOException();
+                prefs.edit().putBoolean("mtz_widget_on",true).apply();report.append(", widget");
+            }
+        }catch(Exception e){report.append(", widget incompatível");}finally{if(widget!=null)widget.delete();}
+        return report.toString();
     }
     private void openThemeHubCatalog(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://themes.xiaomithemess.com/")));}catch(Exception e){toast("Navegador indisponível");}
