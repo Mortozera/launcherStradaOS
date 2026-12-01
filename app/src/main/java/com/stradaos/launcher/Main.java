@@ -1361,6 +1361,7 @@ public class Main extends Activity {
         attachThemeEffects();
         attachUltimateThemeDecor();
         attachLiteDashWallpaper();
+        attachSceneTheme();
     }
 
     private void build0(int W, int H) {
@@ -14746,9 +14747,91 @@ public class Main extends Activity {
         liteDash.setText("Temas LiteDash: 5 designs, dia e noite");
         liteDash.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openLiteDashGallery();}});
         panel.addView(liteDash);
+        android.widget.Button scenes=new android.widget.Button(this);scenes.setText("Coleção: 50 cenários 3D");scenes.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openSceneGallery();}});panel.addView(scenes);
         dialog.setButton(DialogInterface.BUTTON_POSITIVE,"Temas 3D",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSpatialThemes();}});
         dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Editor avançado",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openVisualEditor();}});dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
     }
+
+    private static final String[] SCENE_NAMES={"Executive Gold","Midnight Sedan","Titanium GT","Royal Emerald","Black Diamond","Copper Luxury","Silver Motion","Blue Executive","Ruby Drive","Pearl Edition","Cyber City","Neon Portal","Quantum Grid","Hologram","Laser Tunnel","Digital Rain","Plasma Core","Cyber Orbit","Future Wave","Neon Matrix","Carbon Track","Redline","Race Circuit","Turbo Blue","Drift Sunset","GT Racing","Speed Grid","Orange Apex","Rally Pulse","Checkered Night","Alpine Peaks","Desert Dunes","Forest Valley","Ocean Horizon","Aurora Sky","Saturn Rings","Galaxy Spiral","Lunar Surface","Solar Orbit","Nebula","Jeep Trail","Rock Canyon","Mountain Pass","Sand Rally","Mud Terrain","Glass Cube","Metal Crystal","Floating Rings","Geometric Wave","Minimal Sphere"};
+    private static final int[] SCENE_COLORS={0xffeab54f,0xff64748b,0xffb9c5d3,0xff34d399,0xffa8b4c8,0xffd97745,0xffcbd5e1,0xff60a5fa,0xfffb7185,0xffe2e8f0,0xff22d3ee,0xffd946ef,0xff38bdf8,0xff5eead4,0xfff472b6,0xff4ade80,0xfffb923c,0xff818cf8,0xff2dd4bf,0xffa3e635,0xffef4444,0xfff43f5e,0xfffacc15,0xff38bdf8,0xfffb7185,0xfff97316,0xff22d3ee,0xfffb923c,0xff84cc16,0xffe5e7eb,0xff93c5fd,0xfffbbf24,0xff4ade80,0xff38bdf8,0xffa78bfa,0xfffcd34d,0xffc084fc,0xffcbd5e1,0xfffb923c,0xff818cf8,0xff84cc16,0xffd97745,0xff94a3b8,0xfffbbf24,0xffa3a36b,0xff67e8f9,0xffcbd5e1,0xffa78bfa,0xff2dd4bf,0xffe2e8f0};
+    private void openSceneGallery(){
+        final LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(12,12,12,12);
+        final AlertDialog d=new AlertDialog.Builder(this).create();
+        for(int i=0;i<50;i+=2){
+            LinearLayout row=new LinearLayout(this);
+            for(int j=i;j<i+2;j++){
+                final int index=j;
+                LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);
+                View preview=new View(this){
+                    final android.graphics.Paint p=new android.graphics.Paint(3);
+                    protected void onDraw(android.graphics.Canvas c){drawScene(c,p,getWidth(),getHeight(),index,SCENE_COLORS[index],.18f);}
+                };
+                tile.addView(preview,new LinearLayout.LayoutParams(-1,(int)(85*getResources().getDisplayMetrics().density)));
+                TextView label=new TextView(this);label.setText(SCENE_NAMES[j]);label.setGravity(Gravity.CENTER);tile.addView(label);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(4,4,4,4);row.addView(tile,lp);
+                tile.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+                    prefs.edit().putInt("scene_theme",index+1).putInt("control_accent",SCENE_COLORS[index]).putInt("accent",SCENE_COLORS[index]).putInt("ultimate_theme",0).putInt("litedash_theme",0).apply();
+                    applyAccent();rebuild();d.dismiss();
+                }});
+            }panel.addView(row);
+        }
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        d.setTitle("50 cenários 3D");d.setView(scroll);
+        d.setButton(DialogInterface.BUTTON_NEUTRAL,"Desativar",new DialogInterface.OnClickListener(){public void onClick(DialogInterface x,int w){prefs.edit().putInt("scene_theme",0).apply();rebuild();}});
+        d.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);d.show();
+    }
+    private void attachSceneTheme(){
+        final int index=prefs.getInt("scene_theme",0)-1;
+        if(index<0||index>=50)return;
+        View scene=new View(this){
+            final android.graphics.Paint p=new android.graphics.Paint(3);
+            protected void onDraw(android.graphics.Canvas c){
+                if(!isShown())return;
+                boolean animate=prefs.getBoolean("visual_effects",false);
+                float t=animate?(SystemClock.elapsedRealtime()%30000)/30000f:.18f;
+                drawScene(c,p,getWidth(),getHeight(),index,prefs.getInt("control_accent",SCENE_COLORS[index]),t);
+                if(animate)postInvalidateDelayed(125);
+            }
+        };
+        scene.setClickable(false);scene.setFocusable(false);
+        root.addView(scene,0,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void drawScene(android.graphics.Canvas c,android.graphics.Paint p,float w,float h,int index,int color,float t){
+        if(w<=0||h<=0)return;
+        p.setStyle(android.graphics.Paint.Style.FILL);
+        p.setShader(new android.graphics.LinearGradient(0,0,w,h,new int[]{0xff080e18,0xff172333,0xff080b12},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+        float cx=w*.5f,cy=h*.45f,unit=Math.min(w,h)*.22f;
+        p.setShader(new android.graphics.RadialGradient(cx,cy,Math.max(w,h)*.65f,new int[]{(color&0xffffff)|0x55000000,0},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+        int family=index<10?0:index<20?1:index<30?2:index<35?3:index<40?4:index<45?5:6;
+        p.setColor((color&0xffffff)|0x99000000);p.setStrokeWidth(Math.max(1,w/650));p.setStyle(android.graphics.Paint.Style.STROKE);
+        if(family==0||family==2||family==5){
+            float horizon=h*.47f;
+            for(int k=-10;k<=10;k++)c.drawLine(cx+k*w*.025f,horizon,cx+k*w*.25f,h,p);
+            for(int k=1;k<=12;k++){float z=(k+t)/13f;float y=horizon+z*z*(h-horizon);c.drawLine(0,y,w,y,p);}
+        }
+        if(family==3||family==5){
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            for(int layer=0;layer<3;layer++){
+                android.graphics.Path path=new android.graphics.Path();path.moveTo(0,h);
+                for(int k=0;k<=40;k++){float x=w*k/40f;float y=h*(.43f+layer*.12f)+(float)(Math.sin(k*.36+index+layer)*.09+Math.sin(k*.91+layer)*.035)*h;path.lineTo(x,y);}
+                path.lineTo(w,h);path.close();p.setColor(android.graphics.Color.rgb(18+layer*10,25+layer*10,35+layer*12));c.drawPath(path,p);
+            }
+        }else if(family==4){
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            for(int k=0;k<70;k++){p.setColor(0xffaab9cc);c.drawCircle(((k*.618f+index*.031f)%1)*w,((k*.381f)%1)*h,1+k%2,p);}
+            p.setShader(new android.graphics.RadialGradient(cx-unit*.3f,cy-unit*.3f,unit*1.5f,new int[]{color,0xff111827},null,android.graphics.Shader.TileMode.CLAMP));c.drawCircle(cx,cy,unit,p);p.setShader(null);
+            p.setStyle(android.graphics.Paint.Style.STROKE);p.setColor(color);c.save();c.rotate(-18+index%5*9,cx,cy);c.drawOval(cx-unit*1.8f,cy-unit*.35f,cx+unit*1.8f,cy+unit*.35f,p);c.restore();
+        }else if(family==1&&index%2==0){
+            for(int k=0;k<12;k++){float z=(k/12f+t)%1f;float a=unit/(.22f+z*2);c.drawOval(cx-a,cy-a*.65f,cx+a,cy+a*.65f,p);}
+        }else{
+            // Rotating 3D mesh, projected with perspective onto Canvas.
+            int sides=3+index%6;float[][] points=new float[sides*2][2];double angle=t*6.283+index*.27;
+            for(int k=0;k<sides*2;k++){double a=angle+(k%sides)*6.283/sides;double x=Math.cos(a),z=Math.sin(a),y=k<sides?-.75:.75;double f=3/(4+z);points[k][0]=cx+(float)(x*f)*unit;points[k][1]=cy+(float)((y-z*.35)*f)*unit;}
+            for(int k=0;k<sides;k++){int next=(k+1)%sides;for(int layer=0;layer<2;layer++){int a=k+layer*sides,b=next+layer*sides;c.drawLine(points[a][0],points[a][1],points[b][0],points[b][1],p);}c.drawLine(points[k][0],points[k][1],points[k+sides][0],points[k+sides][1],p);}
+        }
+        p.setStyle(android.graphics.Paint.Style.FILL);
+    }
+
     private void openSpatialThemes(){
         final String[] names={"Desativado","Cristal orbital","Túnel neon","Onda espacial","Cubo holográfico"};
         new android.app.AlertDialog.Builder(this).setTitle("Temas 3D").setSingleChoiceItems(names,prefs.getInt("spatial_theme",0),new DialogInterface.OnClickListener(){
