@@ -8480,11 +8480,16 @@ public class Main extends Activity {
         if(node instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)node;for(int i=0;i<a.length();i++)collectXiaomiThemes(a.opt(i),out);return;}
         if(!(node instanceof org.json.JSONObject))return;
         org.json.JSONObject o=(org.json.JSONObject)node;
-        String id=o.optString("link",""),title=o.optString("title","");
-        org.json.JSONObject extra=o.optJSONObject("extra");
-        if(id.matches("[a-fA-F0-9-]{36}")&&!title.isEmpty()&&extra!=null&&extra.optDouble("productPrice",-1)==0&&extra.optDouble("originPrice",-1)==0){
-            String pic=o.optString("pic",""),base=o.optString("root","");
-            org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("name",title);item.put("download_url",id);item.put("thumbnail_url",base.startsWith("https://")?base+pic:"");out.put(item);
+        String id="",title=o.optString("title",o.optString("name",""));
+        for(String field:new String[]{"link","id","resourceId","themeId","productId"}){
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").matcher(o.optString(field,""));
+            if(m.find()){id=m.group();break;}
+        }
+        if(!id.isEmpty()&&!title.isEmpty()){
+            String pic=o.optString("pic",o.optString("thumbnailUrl",o.optString("previewUrl",""))),base=o.optString("root","");
+            String thumb=pic.startsWith("https://")?pic:"";
+            if(thumb.isEmpty()&&base.startsWith("https://")&&!pic.isEmpty())try{thumb=new java.net.URL(new java.net.URL(base),pic).toString();}catch(Exception ignored){}
+            org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("name",title);item.put("download_url",id);item.put("thumbnail_url",thumb);out.put(item);
         }
         java.util.Iterator<String> keys=o.keys();while(keys.hasNext())collectXiaomiThemes(o.opt(keys.next()),out);
     }
@@ -8518,16 +8523,16 @@ public class Main extends Activity {
                 collectXiaomiThemes(data,list);
                 final boolean hasMore=data.optBoolean("hasMore",false);
                 final String following="";
-                h.post(()->{if(!dialog.isShowing())return;go.setEnabled(true);int before=shown[0];if(list.length()==0&&before==0)results.addView(tv("Nenhum tema encontrado",14,TEXT,false));
+                h.post(()->{if(!dialog.isShowing())return;go.setEnabled(true);int before=shown[0];if(list.length()==0&&before==0)results.addView(tv("Nenhum tema reconhecido nesta página. Campos recebidos: "+data.names(),14,TEXT,false));
                     for(int j=0;j<list.length();j++){org.json.JSONObject item=list.optJSONObject(j);if(item==null)continue;
                         String name=item.optString("name",item.optString("title","Tema"));String thumb=item.optString("thumbnail_url","");String link=item.optString("download_url","");
                         String key=item.optString("id",name+"|"+thumb+"|"+link);if(!seen.add(key))continue;shown[0]++;
                         LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);results.addView(cell);cell.addView(tv(name,16,TEXT,true));
                         if(thumb.startsWith("https://")){ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);cell.addView(iv,new LinearLayout.LayoutParams(-1,(int)(100*s)));
                             thumbs.execute(()->{try{byte[] thumbnailData=xtPublicGet(thumb,512*1024);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(thumbnailData,0,thumbnailData.length,o);if(o.outWidth<=0||o.outHeight<=0||o.outWidth>10000||o.outHeight>10000)return;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>480)o.inSampleSize*=2;o.inJustDecodeBounds=false;Bitmap b=BitmapFactory.decodeByteArray(thumbnailData,0,thumbnailData.length,o);h.post(()->{if(dialog.isShowing())iv.setImageBitmap(b);});}catch(Exception ignored){}});}
-                        android.widget.Button download=new android.widget.Button(this);download.setText("Aplicar tema gratuito");cell.addView(download);download.setOnClickListener(w->{int slot=Math.max(0,Math.min(HD_NAMES.length-1,prefs.getInt("hd_theme",1)-1));download.setEnabled(false);new Thread(()->{try{String direct=xiaomiFreeDownload(link);h.post(()->applyCatalogMtz(slot,direct,name,()->download.setEnabled(true)));}catch(Exception e){h.post(()->{download.setEnabled(true);toast("Download indisponível: "+e.getMessage());});}}).start();});
+                        android.widget.Button download=new android.widget.Button(this);download.setText("Verificar gratuidade e aplicar");cell.addView(download);download.setOnClickListener(w->{int slot=Math.max(0,Math.min(HD_NAMES.length-1,prefs.getInt("hd_theme",1)-1));download.setEnabled(false);new Thread(()->{try{String direct=xiaomiFreeDownload(link);h.post(()->applyCatalogMtz(slot,direct,name,()->download.setEnabled(true)));}catch(Exception e){h.post(()->{download.setEnabled(true);toast("Download indisponível: "+e.getMessage());});}}).start();});
                     }
-                    nextUrl[0]=following;page[0]++;more.setEnabled(hasMore&&list.length()>0);more.setText("Carregar mais temas • "+shown[0]+" encontrados");if(shown[0]==before&&before>0)more.setText("Nenhum tema novo retornado");
+                    nextUrl[0]=following;page[0]++;more.setEnabled(hasMore);more.setText("Carregar mais temas • "+shown[0]+" encontrados");if(shown[0]==before&&before>0)more.setText("Nenhum tema novo retornado");
                 });
             }catch(Exception e){h.post(()->{if(dialog.isShowing()){go.setEnabled(true);if(!adding)results.removeAllViews();TextView error=tv("Falha na consulta Xiaomi: "+e.getClass().getSimpleName()+" — "+e.getMessage()+"",14,TEXT,false);multiLine(error);results.addView(error);}});}}).start();
         });more.setOnClickListener(v->{append[0]=true;go.performClick();});dialog.setOnDismissListener(d->thumbs.shutdownNow());dialog.show();go.performClick();
