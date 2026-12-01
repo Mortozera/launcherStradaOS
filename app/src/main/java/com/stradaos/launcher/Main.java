@@ -8168,6 +8168,35 @@ public class Main extends Activity {
     private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
     private boolean hdPreviewLight=false;
     private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
+    private int xtMtzFontSlot=-1;
+    private final java.util.HashMap<Integer,Typeface> xtMtzFonts=new java.util.HashMap<>();
+    private void pickXtMtzFont(int n){
+        xtMtzFontSlot=n;Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(i,7403);}catch(Exception e){toast("Seletor indisponível");}
+    }
+    private void importXtMtzFont(final Uri uri,final int n){
+        new Thread(()->{
+            java.io.File dest=new java.io.File(getFilesDir(),"xt-font-"+n),tmp=new java.io.File(getCacheDir(),"xt-font-"+System.nanoTime());
+            try{
+                boolean found=false;long total=0;int count=0;
+                try(java.io.InputStream raw=getContentResolver().openInputStream(uri);java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(raw)){
+                    java.util.zip.ZipEntry e;byte[] buf=new byte[8192];
+                    while((e=zip.getNextEntry())!=null){
+                        if(++count>2048)throw new java.io.IOException();
+                        String name=e.getName().toLowerCase(java.util.Locale.ROOT);
+                        boolean wanted=!e.isDirectory()&&name.startsWith("fonts/")&&(name.endsWith(".ttf")||name.endsWith(".otf"));
+                        java.io.ByteArrayOutputStream out=wanted?new java.io.ByteArrayOutputStream():null;int len;
+                        while((len=zip.read(buf))!=-1){total+=len;if(total>100L*1024*1024)throw new java.io.IOException();if(wanted){if(out.size()+len>12*1024*1024)throw new java.io.IOException();out.write(buf,0,len);}}
+                        if(wanted){try(java.io.FileOutputStream f=new java.io.FileOutputStream(tmp)){out.writeTo(f);}found=true;break;}
+                    }
+                }
+                if(!found)throw new java.io.IOException();
+                Typeface.createFromFile(tmp);
+                if(!tmp.renameTo(dest))throw new java.io.IOException();
+                h.post(()->{xtMtzFonts.remove(n);rebuild();showSettings(C_STYLE);toast("Fonte MTZ importada");});
+            }catch(Exception e){tmp.delete();h.post(()->toast("MTZ sem fonte TTF/OTF compatível"));}
+        }).start();
+    }
     private int xtMtzSlot=-1;
     private void pickXtMtz(int n){
         xtMtzSlot=n;Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -8375,6 +8404,8 @@ public class Main extends Activity {
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
             android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));cell.addView(mtz);
+            android.widget.Button font=new android.widget.Button(this);font.setText("Importar fonte MTZ");font.setOnClickListener(v->pickXtMtzFont(n));cell.addView(font);
+            if(new java.io.File(getFilesDir(),"xt-font-"+n).exists()){android.widget.Button resetFont=new android.widget.Button(this);resetFont.setText("Restaurar fonte padrão");resetFont.setOnClickListener(v->{if(new java.io.File(getFilesDir(),"xt-font-"+n).delete()){xtMtzFonts.remove(n);rebuild();showSettings(C_STYLE);}});cell.addView(resetFont);}
             android.widget.Button local=new android.widget.Button(this);local.setText("Importar fundo");local.setOnClickListener(v->pickXtWallpaper(n));cell.addView(local);
             if(hdPhotoFile(n).exists()){android.widget.Button clear=new android.widget.Button(this);clear.setText("Remover fundo");clear.setOnClickListener(v->{new AlertDialog.Builder(this).setTitle("Remover fundo deste tema?").setPositiveButton("Remover",(d,w)->{if(hdPhotoFile(n).delete()){rebuild();showSettings(C_STYLE);}else toast("Não foi possível remover");}).setNegativeButton("Cancelar",null).show();});cell.addView(clear);}
             android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar":"Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
@@ -9602,6 +9633,7 @@ public class Main extends Activity {
         v.setEllipsize(TextUtils.TruncateAt.END);
         v.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
         if(prefs!=null&&prefs.getInt("hd_theme",0)==0&&prefs.getBoolean("advanced_customization_enabled",false)&&prefs.getBoolean("ultimate_resource_0",false)){try{if(ultimateFont==null)ultimateFont=Typeface.createFromFile(new java.io.File(getFilesDir(),"ultimate-resource-0"));v.setTypeface(ultimateFont);}catch(Exception ignored){}}
+        if(prefs!=null&&xtStyle()>0){int n=xtStyle()-1;try{Typeface f=xtMtzFonts.get(n);if(f==null){java.io.File file=new java.io.File(getFilesDir(),"xt-font-"+n);if(file.exists()){f=Typeface.createFromFile(file);xtMtzFonts.put(n,f);}}if(f!=null)v.setTypeface(f);}catch(Exception ignored){}}
         return v;
     }
 
@@ -10885,6 +10917,7 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if(req==7403){int n=xtMtzFontSlot;xtMtzFontSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtzFont(data.getData(),n);return;}
         if(req==7402){int n=xtMtzSlot;xtMtzSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtz(data.getData(),n);return;}
         if(req==7401){int n=xtWallpaperSlot;xtWallpaperSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)previewXtWallpaper(data.getData(),n);return;}
         if(req>=9300&&req<=9302){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importUltimateResource(data.getData(),req-9300);return;}
