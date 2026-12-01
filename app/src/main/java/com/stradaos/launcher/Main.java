@@ -1358,6 +1358,7 @@ public class Main extends Activity {
     private void build(int W, int H) {
         build0(W, H);
         attachVehicle();
+        if (prefs.getInt("hd_theme",0)>0) return;
         if (prefs.getBoolean("advanced_customization_enabled", false)) {
             attachCockpitShortcut();
             attachUltimateResources();
@@ -8094,6 +8095,53 @@ public class Main extends Activity {
     }
 
     /** Temas premium (2.42): en cuadrícula, 2 por fila (3 con la vista vertical, que es alta), una miniatura por tema. */
+    private static final String[] HD_NAMES={"Jeep Sport","Black Gold","Blue Neon","Carbon Racing","Jeep Adventure","White Premium"};
+    private static final int[] HD_ACCENTS={0xffe34b48,0xffc49a50,0xff2989df,0xffe47c36,0xff759a62,0xff657e99};
+    private static final int[] HD_BASE={0xff211719,0xff201c16,0xff111e31,0xff202226,0xff19251e,0xff252c36};
+    private int hdBlend(int a,int b,int pct){
+        return android.graphics.Color.rgb(((a>>16&255)*(100-pct)+(b>>16&255)*pct)/100,((a>>8&255)*(100-pct)+(b>>8&255)*pct)/100,((a&255)*(100-pct)+(b&255)*pct)/100);
+    }
+    private int hdBackground(int n,boolean light){return light?hdBlend(HD_BASE[n],0xffffffff,91):HD_BASE[n];}
+    private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
+    private boolean hdPreviewLight=false;
+    private Bitmap hdPreview(int n,boolean light,boolean portrait){
+        int w=portrait?1080:1920,h=portrait?1920:1080;
+        Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c=new android.graphics.Canvas(b);
+        android.graphics.Paint p=new android.graphics.Paint(3);
+        c.scale(w/1920f,h/1080f);
+        int bg=hdBackground(n,light),card=hdCard(n,light),accent=HD_ACCENTS[n],fg=light?0xff14161b:0xfff2f3f5;
+        c.drawColor(bg);
+        p.setColor(fg);p.setTextSize(66);c.drawText("08:15",64,95,p);p.setTextSize(30);c.drawText("StradaOS  •  "+HD_NAMES[n],64,148,p);
+        p.setColor(card);c.drawRoundRect(new android.graphics.RectF(60,190,1120,900),32,32,p);c.drawRoundRect(new android.graphics.RectF(1150,190,1860,530),32,32,p);c.drawRoundRect(new android.graphics.RectF(1150,560,1860,900),32,32,p);
+        c.save();c.clipRect(80,210,1100,880);p.setColor(light?0xffe2e8e1:0xff26332e);c.drawRect(80,210,1100,880,p);
+        p.setColor(light?0xffbfc8c9:0xff46545b);p.setStrokeWidth(22);for(int i=-4;i<12;i++){c.drawLine(80+i*140,210,300+i*140,880,p);c.drawLine(80,210+i*105,1100,360+i*105,p);}
+        p.setColor(accent);p.setStrokeWidth(14);c.drawLine(220,800,580,560,p);c.drawLine(580,560,800,270,p);c.drawCircle(580,560,22,p);c.restore();
+        p.setColor(fg);p.setTextSize(36);c.drawText("Mapa",110,260,p);c.drawText("Música",1190,250,p);c.drawText("Veículo",1190,620,p);
+        p.setColor(accent);c.drawCircle(1300,365,80,p);p.setColor(fg);p.setTextSize(80);c.drawText("♫",1265,390,p);p.setTextSize(32);c.drawText("Nada tocando",1410,370,p);c.drawText("‹      ▶      ›",1410,435,p);
+        p.setTextSize(100);c.drawText("0",1360,770,p);p.setTextSize(36);c.drawText("km/h",1450,770,p);
+        p.setColor(card);c.drawRoundRect(new android.graphics.RectF(420,940,1500,1040),48,48,p);p.setColor(accent);p.setTextSize(42);c.drawText("Rádio     Bluetooth     Mapa     Apps",510,1005,p);
+        return b;
+    }
+    private void hdGallery(LinearLayout body,boolean portrait){
+        body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
+        TextView note=tv("Seis paletas gratuitas. Prévia ilustrativa do painel; mapa e dados reais permanecem no aplicativo.",12,MUTED,false);multiLine(note);body.addView(note);
+        LinearLayout line=null;
+        for(int i=0;i<HD_NAMES.length;i++){
+            final int n=i;final boolean light=hdPreviewLight;
+            if(i%2==0){line=new LinearLayout(this);body.addView(line,new LinearLayout.LayoutParams(-1,-2));}
+            LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);cell.setPadding(8,8,8,12);cell.setBackground(round(CARD,16));
+            line.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
+            ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+            preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
+            cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
+            android.widget.Button apply=new android.widget.Button(this);apply.setText("Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
+        }
+    }
+    private void applyHd(int n,boolean light){
+        prefs.edit().putInt("hd_theme",n+1).putString("theme",light?"light":"dark").putInt("accent",HD_ACCENTS[n]).putInt("control_accent",HD_ACCENTS[n]).remove("premium_theme").putBoolean("optional_3d_enabled",false).putBoolean("advanced_customization_enabled",false).apply();
+        applyThemeNow();applyAccent();rebuild();showSettings(C_STYLE);toast("Tema aplicado: "+HD_NAMES[n]);
+    }
     private void premiumGallery(LinearLayout body, boolean portrait) {
         TextView note = tv(Prem.bundle() ? "Aurora y Cobalto son gratis. Los demás se desbloquean con una donación de 5 USD, o 8 USD por dos temas. Todas las funciones de StradaOS siguen siendo gratis."
             : "Aurora y Cobalto son gratis. Los demás se desbloquean con una donación. Todas las funciones de StradaOS siguen siendo gratis.", 12, MUTED, false);
@@ -9311,7 +9359,7 @@ public class Main extends Activity {
         v.setSingleLine(true);
         v.setEllipsize(TextUtils.TruncateAt.END);
         v.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
-        if(prefs!=null&&prefs.getBoolean("advanced_customization_enabled",false)&&prefs.getBoolean("ultimate_resource_0",false)){try{if(ultimateFont==null)ultimateFont=Typeface.createFromFile(new java.io.File(getFilesDir(),"ultimate-resource-0"));v.setTypeface(ultimateFont);}catch(Exception ignored){}}
+        if(prefs!=null&&prefs.getInt("hd_theme",0)==0&&prefs.getBoolean("advanced_customization_enabled",false)&&prefs.getBoolean("ultimate_resource_0",false)){try{if(ultimateFont==null)ultimateFont=Typeface.createFromFile(new java.io.File(getFilesDir(),"ultimate-resource-0"));v.setTypeface(ultimateFont);}catch(Exception ignored){}}
         return v;
     }
 
@@ -10875,7 +10923,8 @@ public class Main extends Activity {
         } else {
             BG = 0xFF15171C; CARD = 0xFF1E2128; INNER = 0xFF262A33; BTN = 0xFF2A2E37; DOCK = 0xFF0D0E11;
             TEXT = 0xFFF2F3F5; MUTED = 0xFF8B9099; SOFT = 0xFFC5C8CE; CIRCLE = 0xFF23262E; ICON = 0xFFFFFFFF;
-        }
+        }        int hd=prefs.getInt("hd_theme",0)-1;
+        if(hd>=0&&hd<HD_NAMES.length){BG=hdBackground(hd,LIGHT);CARD=hdCard(hd,LIGHT);INNER=hdBlend(CARD,BG,40);BTN=hdBlend(CARD,LIGHT?0xff000000:0xffffffff,8);DOCK=CARD;CIRCLE=CARD;}
     }
 
     // ── Espera antes de cambiar de tema (Auto, Sistema y Luces) ──
@@ -11573,7 +11622,7 @@ public class Main extends Activity {
             .putString("nav_btn_side", "auto")
             .putBoolean("aa_panel_open", t.panel)
             .putString("dock_mode", t.compact ? "compact" : "normal")
-            .remove("premium_theme");   // un tema gratis quita el premium
+            .remove("premium_theme").remove("hd_theme");   // un tema gratis quita el premium
         if (!t.car) e.putBoolean("map_gauge", t.gauge).putBoolean("car_speed", true).putString("map_gauge_corner", t.corner);
         e.apply();
         rebuild();
@@ -11625,7 +11674,7 @@ public class Main extends Activity {
         final int tab = styleTab >= 0 ? styleTab : premiumActive() ? 1 : 0;
         LinearLayout tabs = new LinearLayout(this);
         tabs.setGravity(Gravity.CENTER_VERTICAL);
-        tabs.addView(segGroup(new String[]{"Temas gratis", "Temas premium"}, tab, new IntCb() { public void on(int i) {
+        tabs.addView(segGroup(new String[]{"Temas gratis", "Temas premium", "Temas HD"}, tab, new IntCb() { public void on(int i) {
             styleTab = i;
             settingsScroll = null;   // la otra pestaña empieza arriba
             showSettings(C_STYLE);
@@ -11639,6 +11688,7 @@ public class Main extends Activity {
         tabs.setPadding((int) (2 * s), 0, (int) (2 * s), (int) (12 * s));
         body.addView(tabs);
         if (tab == 1) { premiumGallery(body, portrait); return; }
+        if (tab == 2) { hdGallery(body, portrait); return; }
 
         // mismas reglas que la pantalla de inicio, para que la miniatura muestre lo que de verdad aparece
         boolean navShown = prefs.getInt("nav_btn_size", 0) != 3;
@@ -12078,8 +12128,8 @@ public class Main extends Activity {
             prefs.edit().putBoolean("optional_3d_enabled",false).putBoolean("advanced_customization_enabled",false)
                 .putBoolean("visual_effects",false).putBoolean("cockpit_home",false).putBoolean("ultimate_widget",false)
                 .putInt("jeep_theme",0).putInt("scene_theme",0).putInt("litedash_theme",0).putInt("ultimate_theme",0)
-                .remove("accent").remove("control_accent").apply();
-            ultimateFont=null;applyAccent();rebuild();showSettings(settingsCat);
+                .remove("accent").remove("control_accent").remove("hd_theme").apply();
+            ultimateFont=null;applyThemeNow();applyAccent();rebuild();showSettings(settingsCat);
         });
         row(extra,"Editor visual","Cores e efeitos animados",null,()->openVisualEditor());
         row(extra,"Importar fonte TTF/OTF",null,null,()->pickUltimateResource(0));
