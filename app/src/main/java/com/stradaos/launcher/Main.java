@@ -8476,6 +8476,19 @@ public class Main extends Activity {
             }
         }finally{c.disconnect();}
     }
+    private void xiaomiResponseShape(Object node,String path,StringBuilder out,int depth){
+        if(depth>8||out.length()>10000)return;
+        if(node instanceof org.json.JSONObject){
+            org.json.JSONObject obj=(org.json.JSONObject)node;
+            java.util.Iterator<String> keys=obj.keys();
+            while(keys.hasNext()&&out.length()<10000){String k=keys.next();xiaomiResponseShape(obj.opt(k),path+"."+k,out,depth+1);}
+        }else if(node instanceof org.json.JSONArray){
+            org.json.JSONArray arr=(org.json.JSONArray)node;out.append(path).append(" [").append(arr.length()).append(" itens]\\n".replace("\\n","\n"));
+            for(int i=0;i<Math.min(2,arr.length());i++)xiaomiResponseShape(arr.opt(i),path+"["+i+"]",out,depth+1);
+        }else{
+            out.append(path).append(": ").append(node==null?"null":node.getClass().getSimpleName()).append('\n');
+        }
+    }
     private void collectXiaomiThemes(Object node,org.json.JSONArray out)throws org.json.JSONException{
         if(node instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)node;for(int i=0;i<a.length();i++)collectXiaomiThemes(a.opt(i),out);return;}
         if(!(node instanceof org.json.JSONObject))return;
@@ -8523,7 +8536,13 @@ public class Main extends Activity {
                 collectXiaomiThemes(data,list);
                 final boolean hasMore=data.optBoolean("hasMore",false);
                 final String following="";
-                h.post(()->{if(!dialog.isShowing())return;go.setEnabled(true);int before=shown[0];if(list.length()==0&&before==0)results.addView(tv("Nenhum tema reconhecido nesta página. Campos recebidos: "+data.names(),14,TEXT,false));
+                h.post(()->{if(!dialog.isShowing())return;go.setEnabled(true);int before=shown[0];if(list.length()==0&&before==0){
+                        TextView diagnostic=tv("Nenhum tema reconhecido. Consulte a estrutura da resposta abaixo.",14,TEXT,false);multiLine(diagnostic);results.addView(diagnostic);
+                        StringBuilder shape=new StringBuilder();xiaomiResponseShape(data,"apiData",shape,0);
+                        final String report=shape.toString();
+                        TextView details=new TextView(this);details.setText(report);details.setTextIsSelectable(true);details.setTextColor(0xffffffff);results.addView(details,new LinearLayout.LayoutParams(-1,-2));
+                        android.widget.Button copy=new android.widget.Button(this);copy.setText("Copiar diagnóstico");results.addView(copy);copy.setOnClickListener(x->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ThemeHub diagnóstico",report));toast("Diagnóstico copiado");});
+                    }
                     for(int j=0;j<list.length();j++){org.json.JSONObject item=list.optJSONObject(j);if(item==null)continue;
                         String name=item.optString("name",item.optString("title","Tema"));String thumb=item.optString("thumbnail_url","");String link=item.optString("download_url","");
                         String key=item.optString("id",name+"|"+thumb+"|"+link);if(!seen.add(key))continue;shown[0]++;
