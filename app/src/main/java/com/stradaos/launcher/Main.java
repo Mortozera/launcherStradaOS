@@ -1675,6 +1675,25 @@ public class Main extends Activity {
         if(xtStyle()>0){timeTv.setTypeface(Typeface.create(xtStyle()%3==0?"sans-serif-light":xtStyle()%3==1?"monospace":"sans-serif-condensed",Typeface.BOLD));timeTv.setTextColor(LIGHT?TEXT:HD_ACCENTS[xtStyle()-1]);}
         dateTv = tv("", 14, MUTED, false);
         dateTv.setPadding((int) (12 * s), 0, 0, 0);
+        if(xtStyle()==6||xtStyle()==7||xtStyle()==9||xtStyle()==16){
+            View clock=new View(this){
+                final android.graphics.Paint p=new android.graphics.Paint(3);
+                @Override protected void onDraw(android.graphics.Canvas c){
+                    float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y)*.88f;
+                    if(r<=0)return;
+                    int accent=HD_ACCENTS[xtStyle()-1];
+                    p.setColor(accent);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,r*.07f));c.drawCircle(x,y,r,p);
+                    for(int i=0;i<12;i++){double a=i*Math.PI/6;c.drawLine(x+(float)Math.sin(a)*r*.78f,y-(float)Math.cos(a)*r*.78f,x+(float)Math.sin(a)*r*.93f,y-(float)Math.cos(a)*r*.93f,p);}
+                    java.util.Calendar now=java.util.Calendar.getInstance();
+                    double hour=(now.get(java.util.Calendar.HOUR)+now.get(java.util.Calendar.MINUTE)/60f)*Math.PI/6,min=now.get(java.util.Calendar.MINUTE)*Math.PI/30;
+                    p.setColor(TEXT);p.setStrokeWidth(Math.max(1,r*.09f));c.drawLine(x,y,x+(float)Math.sin(hour)*r*.48f,y-(float)Math.cos(hour)*r*.48f,p);
+                    p.setColor(accent);p.setStrokeWidth(Math.max(1,r*.05f));c.drawLine(x,y,x+(float)Math.sin(min)*r*.72f,y-(float)Math.cos(min)*r*.72f,p);
+                    postInvalidateDelayed(15000);
+                }
+            };
+            clock.setContentDescription("Relógio analógico");
+            row.addView(clock,new LinearLayout.LayoutParams((int)(34*s),(int)(34*s)));
+        }
         row.addView(timeTv);
         row.addView(dateTv);
         topSpeedTv = null;
@@ -3295,7 +3314,8 @@ public class Main extends Activity {
         if (premGauge || (!premium && !showCar && carSpeed && prefs.getBoolean("map_gauge", false))) {
             FrameLayout gb = new FrameLayout(this);
             mapGauge = new Gauge(this, s);
-            mapGauge.setColors(RED, TEXT, SOFT);
+            mapGauge.setColors(xtStyle()>0?HD_ACCENTS[xtStyle()-1]:RED, TEXT, SOFT);
+            mapGauge.setXtStyle(xtStyle());
             mapGauge.setUnit(useMph());
             mapGauge.setSmall(true);
             if (premGauge) mapGauge.setNumber(true);
@@ -8152,7 +8172,7 @@ public class Main extends Activity {
                 try(java.io.InputStream in=conn.getInputStream()){byte[] buf=new byte[4096];int k;while((k=in.read(buf))!=-1){if(out.size()+k>65536)throw new java.io.IOException("Catálogo grande");out.write(buf,0,k);}}
                 String json=out.toString("UTF-8");org.json.JSONArray items=new org.json.JSONArray(json);
                 String[] urls=new String[HD_NAMES.length];for(int i=0;i<items.length();i++){org.json.JSONObject item=items.getJSONObject(i);int n=item.getInt("slot");String u=item.getString("image");if(n>=0&&n<HD_NAMES.length&&u.startsWith("https://"))urls[n]=u;}
-                h.post(()->{hdOnlineUrls=urls;hdCatalogChecked=android.os.SystemClock.elapsedRealtime();hdCatalogLoading=false;});
+                h.post(()->{hdOnlineUrls=urls;prefs.edit().putString("xt_catalog_cache",json).apply();hdCatalogChecked=android.os.SystemClock.elapsedRealtime();hdCatalogLoading=false;});
             }catch(Exception e){h.post(()->{hdCatalogLoading=false;hdCatalogChecked=android.os.SystemClock.elapsedRealtime();});}
             finally{if(conn!=null)conn.disconnect();}
         }).start();
@@ -8242,6 +8262,10 @@ public class Main extends Activity {
         }return b;
     }
     private void hdGallery(LinearLayout body,boolean portrait){
+        try{
+            org.json.JSONArray cached=new org.json.JSONArray(prefs.getString("xt_catalog_cache","[]"));
+            for(int i=0;i<cached.length();i++){org.json.JSONObject item=cached.getJSONObject(i);int slot=item.getInt("slot");String u=item.getString("image");if(slot>=0&&slot<HD_NAMES.length&&u.startsWith("https://"))hdOnlineUrls[slot]=u;}
+        }catch(Exception ignored){}
         refreshHdCatalog();
         LinearLayout options=section(body,"Personalização HD");
         
@@ -12167,7 +12191,7 @@ public class Main extends Activity {
     }
     private void catLook(LinearLayout body) {
         LinearLayout hd=section(body,"Temas e personalização HD");
-        row(hd,"Abrir galeria de temas HD","Dez estilos, prévias e fundos personalizados",null,()->{styleTab=2;showSettings(C_STYLE);});
+        row(hd,"Abrir galeria de temas HD","16 estilos, prévias e fundos personalizados",null,()->{styleTab=2;showSettings(C_STYLE);});
         LinearLayout extra=section(body,"Personalização avançada");
         row(extra,"Temas 3D opcionais",prefs.getBoolean("optional_3d_enabled",false)?"Ativados":"Desativados",null,()->toggleOptionalAppearance("optional_3d_enabled","Temas 3D"));
         row(extra,"Personalização avançada opcional",prefs.getBoolean("advanced_customization_enabled",false)?"Ativada":"Desativada",null,()->toggleOptionalAppearance("advanced_customization_enabled","Personalização avançada"));
