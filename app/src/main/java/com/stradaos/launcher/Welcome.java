@@ -273,11 +273,14 @@ final class Welcome extends View {
         private final Handler h = new Handler(Looper.getMainLooper());
         private final String text;
         private final Locale loc;
+        private final String chosenVoice;
         private TextToSpeech tts;
         private boolean ready, want, done;
         private long wantAt, saidAt;
 
-        Voice(Context c, String text, Locale loc) {
+        Voice(Context c, String text, Locale loc) { this(c,text,loc,""); }
+        Voice(Context c, String text, Locale loc, String chosenVoice) {
+            this.chosenVoice=chosenVoice;
             this.text = text;
             this.loc = loc;
             try { tts = new TextToSpeech(c.getApplicationContext(), this); }
@@ -301,6 +304,7 @@ final class Welcome extends View {
                 }
                 if (use == null) { voiceNote = "No hay voz para este idioma en esta pantalla: solo se muestra el texto"; shutdown(); return; }
                 tts.setLanguage(use);
+                if(android.os.Build.VERSION.SDK_INT>=21&&!chosenVoice.isEmpty()){java.util.Set<android.speech.tts.Voice> voices=tts.getVoices();if(voices!=null)for(android.speech.tts.Voice v:voices)if(chosenVoice.equals(v.getName())){tts.setVoice(v);break;}}
                 ready = true;
                 voiceNote = null;
                 if (want && SystemClock.uptimeMillis() - wantAt < 6000) say();
