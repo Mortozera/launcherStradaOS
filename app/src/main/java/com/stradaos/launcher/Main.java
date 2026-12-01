@@ -1358,7 +1358,7 @@ public class Main extends Activity {
     private void build(int W, int H) {
         build0(W, H);
         attachVehicle();
-        if (prefs.getInt("hd_theme",0)>0) { attachHdPhoto(); attachXtSmartDock(); return; }
+        if (prefs.getInt("hd_theme",0)>0) { attachHdPhoto(); attachXtSmartDock(); attachMtzWidget(W,H); return; }
         if (prefs.getBoolean("advanced_customization_enabled", false)) {
             attachCockpitShortcut();
             attachUltimateResources();
@@ -1371,6 +1371,7 @@ public class Main extends Activity {
             else attachUltimateThemeDecor();
         }
         if (prefs.getBoolean("advanced_customization_enabled", false)) attachThemeEffects();
+        attachMtzWidget(W,H);
     }
 
     private void build0(int W, int H) {
@@ -8168,6 +8169,54 @@ public class Main extends Activity {
     private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
     private boolean hdPreviewLight=false;
     private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
+    private void pickMtzWidget(){
+        Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(i,7405);}catch(Exception e){toast("Seletor indisponível");}
+    }
+    private void importMtzWidget(final Uri uri){
+        new Thread(()->{
+            try{
+                final Bitmap art=MtzWidget.read(getContentResolver().openInputStream(uri));
+                if(art==null){h.post(()->toast("Nenhuma imagem de relógio ou widget compatível"));return;}
+                h.post(()->showMtzWidgetEditor(art));
+            }catch(Exception e){h.post(()->toast("MTZ incompatível"));}
+        }).start();
+    }
+    private java.io.File mtzWidgetFile(){return new java.io.File(getFilesDir(),"mtz-widget.png");}
+    private void showMtzWidgetEditor(final Bitmap imported){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        final Bitmap art=imported!=null?imported:BitmapFactory.decodeFile(mtzWidgetFile().getPath());
+        final String[] modes={"Digital","Analógico","Data"};
+        android.widget.Spinner mode=new android.widget.Spinner(this);
+        mode.setAdapter(new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,modes));
+        mode.setSelection(Math.max(0,Math.min(2,prefs.getInt("mtz_widget_mode",0))));panel.addView(mode);
+        android.widget.Switch enabled=new android.widget.Switch(this);enabled.setText("Mostrar widget na tela inicial");enabled.setChecked(imported!=null||prefs.getBoolean("mtz_widget_on",false));panel.addView(enabled);
+        android.widget.Switch dark=new android.widget.Switch(this);dark.setText("Texto e ponteiros escuros");dark.setChecked(prefs.getBoolean("mtz_widget_dark",false));panel.addView(dark);
+        String[] keys={"x","y","size","alpha"};String[] labels={"Posição horizontal","Posição vertical","Tamanho","Opacidade"};int[] defaults={50,10,120,100};
+        android.widget.SeekBar[] bars=new android.widget.SeekBar[4];
+        for(int i=0;i<4;i++){TextView label=new TextView(this);label.setText(labels[i]);panel.addView(label);bars[i]=new android.widget.SeekBar(this);bars[i].setMax(i==2?240:100);bars[i].setProgress(prefs.getInt("mtz_widget_"+keys[i],defaults[i]));panel.addView(bars[i]);}
+        FrameLayout preview=new FrameLayout(this);panel.addView(preview,new LinearLayout.LayoutParams(-1,160));
+        Runnable refresh=()->{preview.removeAllViews();preview.addView(new MtzWidget(this,art,mode.getSelectedItemPosition(),dark.isChecked()?0xff111111:0xffffffff),new FrameLayout.LayoutParams(-1,-1));};
+        mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){refresh.run();}public void onNothingSelected(android.widget.AdapterView<?> p){}});
+        dark.setOnCheckedChangeListener((v,c)->refresh.run());refresh.run();
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("Relógios e widgets MTZ").setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,w)->{
+            if(imported!=null){java.io.File tmp=new java.io.File(getFilesDir(),"mtz-widget.tmp");try{try(java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){if(!imported.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();}if(!tmp.renameTo(mtzWidgetFile()))throw new java.io.IOException();}catch(Exception e){tmp.delete();toast("Não foi possível salvar");return;}}
+            SharedPreferences.Editor ed=prefs.edit().putBoolean("mtz_widget_on",enabled.isChecked()).putBoolean("mtz_widget_dark",dark.isChecked()).putInt("mtz_widget_mode",mode.getSelectedItemPosition());
+            for(int i=0;i<4;i++)ed.putInt("mtz_widget_"+keys[i],i==2?Math.max(60,bars[i].getProgress()):bars[i].getProgress());ed.apply();rebuild();
+        }).setNeutralButton("Remover arte",(d,w)->{mtzWidgetFile().delete();prefs.edit().putBoolean("mtz_widget_on",false).apply();rebuild();}).show();
+    }
+    private void attachMtzWidget(int W,int H){
+        if(!prefs.getBoolean("mtz_widget_on",false))return;
+        Bitmap art=BitmapFactory.decodeFile(mtzWidgetFile().getPath());
+        int mode=prefs.getInt("mtz_widget_mode",0);
+        MtzWidget widget=new MtzWidget(this,art,mode,prefs.getBoolean("mtz_widget_dark",false)?0xff111111:0xffffffff);
+        int size=Math.max(1,Math.min(Math.min(W,H),(int)(prefs.getInt("mtz_widget_size",120)*s)));
+        int height=mode==1?size:Math.max(1,size/2);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(size,height);lp.gravity=Gravity.TOP|Gravity.LEFT;
+        lp.leftMargin=Math.max(0,W-size)*prefs.getInt("mtz_widget_x",50)/100;lp.topMargin=Math.max(0,H-height)*prefs.getInt("mtz_widget_y",10)/100;
+        widget.setAlpha(prefs.getInt("mtz_widget_alpha",100)/100f);root.addView(widget,lp);
+    }
     private void pickMtzIcons(){
         Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
         try{startActivityForResult(i,7404);}catch(Exception e){toast("Seletor indisponível");}
@@ -8485,6 +8534,8 @@ public class Main extends Activity {
         LinearLayout options=section(body,"Personalização HD");
         row(options,"ThemeHub online","Pesquisar catálogo público e visualizar miniaturas",null,()->showThemeHubNative());
         row(options,"Importar ícones MTZ","Pré-visualizar e aplicar ícones aos aplicativos",null,()->pickMtzIcons());
+        row(options,"Importar relógio ou widget MTZ","Extrair arte compatível",null,()->pickMtzWidget());
+        row(options,"Editor de relógios e widgets","Digital, analógico, data e posição",null,()->showMtzWidgetEditor(null));
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
@@ -8504,6 +8555,7 @@ public class Main extends Activity {
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
             android.widget.Button onlineMtz=new android.widget.Button(this);onlineMtz.setText("Baixar MTZ por link");onlineMtz.setOnClickListener(v->downloadXtMtzUrl(n));cell.addView(onlineMtz);
             java.io.File cachedMtz=new java.io.File(getFilesDir(),"xt-downloaded-"+n+".mtz");
+            if(cachedMtz.exists()){android.widget.Button widgetButton=new android.widget.Button(this);widgetButton.setText("Relógio/widget do MTZ baixado");widgetButton.setOnClickListener(v->importMtzWidget(Uri.fromFile(cachedMtz)));cell.addView(widgetButton);}
             if(cachedMtz.exists()){android.widget.Button iconsButton=new android.widget.Button(this);iconsButton.setText("Ícones do MTZ baixado");iconsButton.setOnClickListener(v->importMtzIcons(Uri.fromFile(cachedMtz)));cell.addView(iconsButton);}
             if(cachedMtz.exists()){android.widget.Button cachedButton=new android.widget.Button(this);cachedButton.setText("Importar MTZ baixado");cachedButton.setOnClickListener(v->importXtMtz(Uri.fromFile(cachedMtz),n));cell.addView(cachedButton);}
             android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));cell.addView(mtz);
@@ -11020,6 +11072,7 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if(req==7405){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importMtzWidget(data.getData());return;}
         if(req==7404){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importMtzIcons(data.getData());return;}
         if(req==7403){int n=xtMtzFontSlot;xtMtzFontSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtzFont(data.getData(),n);return;}
         if(req==7402){int n=xtMtzSlot;xtMtzSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)importXtMtz(data.getData(),n);return;}
