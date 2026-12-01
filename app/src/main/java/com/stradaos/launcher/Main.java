@@ -4315,7 +4315,7 @@ public class Main extends Activity {
                 GradientDrawable g = new GradientDrawable();
                 g.setShape(GradientDrawable.OVAL);
                 g.setColor(CIRCLE);
-                f.setBackground(g);
+                f.setBackground(xtStyle()>0?xtSurface(CIRCLE,true):g);
                 ImageView iv = new ImageView(this);
                 iv.setImageDrawable(appIc);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -8182,25 +8182,63 @@ public class Main extends Activity {
             }).start();
         }).setNegativeButton("Cancelar",null).show();
     }
+    private void xtPreviewPanel(android.graphics.Canvas c,android.graphics.Paint p,float x,float y,float w,float h,int color,int accent,int variant){
+        p.setShader(new android.graphics.LinearGradient(x,y,x+w,y+h,hdBlend(color,accent,20),color,android.graphics.Shader.TileMode.CLAMP));
+        android.graphics.RectF rect=new android.graphics.RectF(x,y,x+w,y+h);
+        float radius=variant==0?36:variant==1?12:24;
+        c.drawRoundRect(rect,radius,radius,p);p.setShader(null);
+        p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(hdBlend(color,accent,65));c.drawRoundRect(rect,radius,radius,p);p.setStyle(android.graphics.Paint.Style.FILL);
+    }
+    private void xtPreviewText(android.graphics.Canvas c,android.graphics.Paint p,String t,float x,float y,float size,int color){
+        p.setColor(color);p.setTextSize(size);c.drawText(t,x,y,p);
+    }
     private Bitmap hdPreview(int n,boolean light,boolean portrait){
-        int w=portrait?540:960,h=portrait?960:540;
+        int w=portrait?360:640,h=portrait?640:360;
         Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas c=new android.graphics.Canvas(b);
-        android.graphics.Paint p=new android.graphics.Paint(3);
-        c.scale(w/1920f,h/1080f);
+        android.graphics.Canvas c=new android.graphics.Canvas(b);android.graphics.Paint p=new android.graphics.Paint(3);
+        float W=portrait?1080:1920,H=portrait?1920:1080;c.scale(w/W,h/H);
         int bg=hdBackground(n,light),card=hdCard(n,light),accent=HD_ACCENTS[n],fg=light?0xff14161b:0xfff2f3f5;
-        c.drawColor(bg);
-        Bitmap photo=hdPhoto(n);if(photo!=null){p.setAlpha(light?46:82);c.drawBitmap(photo,null,new android.graphics.RectF(0,0,1920,1080),p);p.setAlpha(255);photo.recycle();}
-        p.setColor(fg);p.setTextSize(66);c.drawText("08:15",64,95,p);p.setTextSize(30);c.drawText("StradaOS  •  "+HD_NAMES[n],64,148,p);
-        p.setColor(card);c.drawRoundRect(new android.graphics.RectF(60,190,1120,900),32,32,p);c.drawRoundRect(new android.graphics.RectF(1150,190,1860,530),32,32,p);c.drawRoundRect(new android.graphics.RectF(1150,560,1860,900),32,32,p);
-        c.save();c.clipRect(80,210,1100,880);p.setColor(light?0xffe2e8e1:0xff26332e);c.drawRect(80,210,1100,880,p);
-        p.setColor(light?0xffbfc8c9:0xff46545b);p.setStrokeWidth(22);for(int i=-4;i<12;i++){c.drawLine(80+i*140,210,300+i*140,880,p);c.drawLine(80,210+i*105,1100,360+i*105,p);}
-        p.setColor(accent);p.setStrokeWidth(14);c.drawLine(220,800,580,560,p);c.drawLine(580,560,800,270,p);c.drawCircle(580,560,22,p);c.restore();
-        p.setColor(fg);p.setTextSize(36);c.drawText("Mapa",110,260,p);c.drawText("Música",1190,250,p);c.drawText("Veículo",1190,620,p);
-        p.setColor(accent);c.drawCircle(1300,365,80,p);p.setColor(fg);p.setTextSize(80);c.drawText("♫",1265,390,p);p.setTextSize(32);c.drawText("Nada tocando",1410,370,p);c.drawText("‹      ▶      ›",1410,435,p);
-        p.setTextSize(100);c.drawText("0",1360,770,p);p.setTextSize(36);c.drawText("km/h",1450,770,p);
-        p.setColor(card);c.drawRoundRect(new android.graphics.RectF(420,940,1500,1040),48,48,p);p.setColor(accent);p.setTextSize(42);c.drawText("Rádio     Bluetooth     Mapa     Apps",510,1005,p);
-        return b;
+        p.setShader(new android.graphics.LinearGradient(0,0,W,H,hdBlend(bg,accent,18),bg,android.graphics.Shader.TileMode.CLAMP));c.drawRect(0,0,W,H,p);p.setShader(null);
+        int mode=n%4;
+        p.setTypeface(Typeface.create(n%3==0?"monospace":"sans-serif-condensed",Typeface.BOLD));
+        xtPreviewText(c,p,"08:25",40,100,76,fg);xtPreviewText(c,p,HD_NAMES[n],40,150,32,accent);
+        boolean car=n==0||n==1||n==3||n==6||n==7||n==8||n==11||n==13||n==15;
+        boolean media=n!=3&&n!=5&&n!=8&&n!=12&&n!=13;
+        boolean side=n==1||n==3||n==4||n==10||n==13;
+        float left=side&&(n==1||n==4||n==13)?150:40,right=W-(side&&(n==3||n==10)?150:40),top=190,bottom=H-(side?40:180);
+        int count=1+(car?1:0)+(media?1:0);
+        float pw=portrait?right-left:(right-left-24*(count-1))/count,ph=portrait?(bottom-top-24*(count-1))/count:bottom-top;
+        int[] order=(n==1||n==4||n==7||n==9||n==11)?new int[]{1,0,2}:new int[]{2,0,1};
+        int pos=0;
+        for(int type:order){
+            if(type==1&&!media||type==2&&!car)continue;
+            float x=left+(portrait?0:pos*(pw+24)),y=top+(portrait?pos*(ph+24):0);pos++;
+            xtPreviewPanel(c,p,x,y,pw,ph,card,accent,mode);
+            c.save();c.clipRect(x+8,y+8,x+pw-8,y+ph-8);
+            float cx=x+pw/2,cy=y+ph*.48f,r=Math.min(pw,ph)*.29f;
+            if(type==2){
+                p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(12);p.setColor(hdBlend(card,accent,45));
+                c.drawArc(cx-r,cy-r,cx+r,cy+r,145,250,false,p);
+                p.setColor(accent);p.setStrokeWidth(18);c.drawArc(cx-r,cy-r,cx+r,cy+r,145,mode==1?70:125,false,p);
+                p.setStrokeWidth(4);for(int k=0;k<=20;k++){double angle=Math.toRadians(145+k*12.5);c.drawLine(cx+(float)Math.cos(angle)*r*.82f,cy+(float)Math.sin(angle)*r*.82f,cx+(float)Math.cos(angle)*r*.96f,cy+(float)Math.sin(angle)*r*.96f,p);}
+                p.setStyle(android.graphics.Paint.Style.FILL);p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,"0",cx,cy+30,96,fg);xtPreviewText(c,p,"km/h",cx,cy+75,30,accent);p.setTextAlign(android.graphics.Paint.Align.LEFT);
+                xtPreviewText(c,p,"VEÍCULO",x+24,y+52,30,fg);
+            }else if(type==1){
+                xtPreviewText(c,p,"MÚSICA",x+24,y+52,30,fg);
+                p.setColor(hdBlend(card,accent,60));if(mode==0)c.drawCircle(cx,cy-r*.3f,r,p);else c.drawRoundRect(cx-r,cy-r*1.3f,cx+r,cy+r*.7f,24,24,p);
+                p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,"♫",cx,cy,100,fg);xtPreviewText(c,p,"Bluetooth",cx,y+ph*.76f,32,fg);xtPreviewText(c,p,"‹     ▶     ›",cx,y+ph*.91f,48,accent);p.setTextAlign(android.graphics.Paint.Align.LEFT);
+            }else{
+                p.setColor(hdBlend(card,fg,8));c.drawRect(x+12,y+12,x+pw-12,y+ph-12,p);
+                p.setColor(hdBlend(card,fg,28));p.setStrokeWidth(12);for(int k=-3;k<9;k++){c.drawLine(x+k*pw/5,y,x+(k+2)*pw/5,y+ph,p);c.drawLine(x,y+k*ph/5,x+pw,y+(k+1)*ph/5,p);}
+                p.setColor(accent);p.setStrokeWidth(16);c.drawLine(cx,y+ph*.8f,cx-pw*.15f,cy,p);c.drawLine(cx-pw*.15f,cy,cx+pw*.2f,y+ph*.2f,p);c.drawCircle(cx-pw*.15f,cy,22,p);xtPreviewText(c,p,"NAVEGAÇÃO",x+24,y+52,30,fg);
+            }c.restore();
+        }
+        int[] colors={0xff2479df,0xff17a884,0xffd96a39,0xffa35cce,0xffd3a332,0xff327caa};
+        String[] labels={"GPS","Música","Rádio","BT","Apps","Ajustes"};
+        for(int k=0;k<6;k++){float x=side?(left>40?20:W-125):W/2-390+k*130,y=side?top+k*(bottom-top)/6:H-140;float z=side?90:100;
+            int fill=n==3||n==9||n==12?colors[k]:hdBlend(card,accent,35);xtPreviewPanel(c,p,x,y,z,z,fill,accent,mode);
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,labels[k],x+z/2,y+z*.6f,side?19:23,0xffffffff);p.setTextAlign(android.graphics.Paint.Align.LEFT);
+        }return b;
     }
     private void hdGallery(LinearLayout body,boolean portrait){
         refreshHdCatalog();
