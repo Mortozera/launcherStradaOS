@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       versiones:
-        description: 'Versiones a probar (separadas por espacio; «prueba» = Release prueba)'
-        default: '2.12.0 2.11.1 prueba'
+        description: 'Versiones a probar (actual = compilar main; prueba = Release prueba)'
+        default: 'actual'
 
 permissions:
   contents: read
@@ -24,16 +24,27 @@ jobs:
           - { api: 23, arch: x86 }
     steps:
       - uses: actions/checkout@v4
-      - name: Descargar APK
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Descargar o compilar APK
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSIONES: ${{ inputs.versiones }}
         run: |
           mkdir -p apks
-          for v in ${{ inputs.versiones }}; do
-            if [ "$v" = prueba ]; then
+          for v in $VERSIONES; do
+            if [ "$v" = actual ]; then
+              bash gradlew :app:assembleDebug
+              cp app/build/outputs/apk/debug/*.apk apks/
+            elif [ "$v" = prueba ]; then
               curl -fsSL -o apks/StradaOS-prueba.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/prueba/StradaOS-prueba.apk"
-            else
+            elif [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               curl -fsSL -o "apks/StradaOS-$v.apk" "https://github.com/${GITHUB_REPOSITORY}/releases/download/v$v/StradaOS-$v.apk"
+            else
+              echo "Versión inválida: $v" >&2; exit 1
             fi
           done
           ls -l apks
