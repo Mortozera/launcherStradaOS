@@ -1358,13 +1358,18 @@ public class Main extends Activity {
     private void build(int W, int H) {
         build0(W, H);
         attachVehicle();
-        attachCockpitShortcut();
-        attachThemeEffects();
-        attachUltimateThemeDecor();
-        attachLiteDashWallpaper();
-        attachSceneTheme();
-        attachJeepTheme();
-        attachUltimateResources();
+        if (prefs.getBoolean("advanced_customization_enabled", false)) {
+            attachCockpitShortcut();
+            attachUltimateResources();
+        }
+        if (prefs.getBoolean("optional_3d_enabled", false)) {
+            if (prefs.getInt("jeep_theme", 0) > 0) attachJeepTheme();
+            else attachSceneTheme();
+        } else if (prefs.getBoolean("advanced_customization_enabled", false)) {
+            if (prefs.getInt("litedash_theme", 0) > 0) attachLiteDashWallpaper();
+            else attachUltimateThemeDecor();
+        }
+        if (prefs.getBoolean("advanced_customization_enabled", false)) attachThemeEffects();
     }
 
     private void build0(int W, int H) {
@@ -9306,7 +9311,7 @@ public class Main extends Activity {
         v.setSingleLine(true);
         v.setEllipsize(TextUtils.TruncateAt.END);
         v.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
-        if(prefs!=null&&prefs.getBoolean("ultimate_resource_0",false)){try{if(ultimateFont==null)ultimateFont=Typeface.createFromFile(new java.io.File(getFilesDir(),"ultimate-resource-0"));v.setTypeface(ultimateFont);}catch(Exception ignored){}}
+        if(prefs!=null&&prefs.getBoolean("advanced_customization_enabled",false)&&prefs.getBoolean("ultimate_resource_0",false)){try{if(ultimateFont==null)ultimateFont=Typeface.createFromFile(new java.io.File(getFilesDir(),"ultimate-resource-0"));v.setTypeface(ultimateFont);}catch(Exception ignored){}}
         return v;
     }
 
@@ -12057,8 +12062,25 @@ public class Main extends Activity {
         addIcon(card, before, ic);
     }
 
+    private void toggleOptionalAppearance(String key,String title) {
+        boolean enabled=prefs.getBoolean(key,false);
+        new AlertDialog.Builder(this).setTitle(title)
+            .setMessage(enabled?"Desativar e voltar ao layout padrão?":"Ativar este recurso opcional?")
+            .setPositiveButton(enabled?"Desativar":"Ativar",(d,w)->{
+                prefs.edit().putBoolean(key,!enabled).apply();rebuild();showSettings(settingsCat);
+            }).setNegativeButton("Cancelar",null).show();
+    }
     private void catLook(LinearLayout body) {
         LinearLayout extra=section(body,"Personalização avançada");
+        row(extra,"Temas 3D opcionais",prefs.getBoolean("optional_3d_enabled",false)?"Ativados":"Desativados",null,()->toggleOptionalAppearance("optional_3d_enabled","Temas 3D"));
+        row(extra,"Personalização avançada opcional",prefs.getBoolean("advanced_customization_enabled",false)?"Ativada":"Desativada",null,()->toggleOptionalAppearance("advanced_customization_enabled","Personalização avançada"));
+        row(extra,"Restaurar visual original","Desativa efeitos, cenários e recursos extras",null,()->{
+            prefs.edit().putBoolean("optional_3d_enabled",false).putBoolean("advanced_customization_enabled",false)
+                .putBoolean("visual_effects",false).putBoolean("cockpit_home",false).putBoolean("ultimate_widget",false)
+                .putInt("jeep_theme",0).putInt("scene_theme",0).putInt("litedash_theme",0).putInt("ultimate_theme",0)
+                .remove("accent").remove("control_accent").apply();
+            ultimateFont=null;applyAccent();rebuild();showSettings(settingsCat);
+        });
         row(extra,"Editor visual","Cores e efeitos animados",null,()->openVisualEditor());
         row(extra,"Importar fonte TTF/OTF",null,null,()->pickUltimateResource(0));
         row(extra,"Importar papel de parede HD",null,null,()->pickUltimateResource(1));
