@@ -8510,7 +8510,7 @@ public class Main extends Activity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ThemeHub — Xiaomi internacional").setView(panel).setNeutralButton("Site oficial",(d,w)->openThemeHubCatalog()).setNegativeButton("Fechar",null).create();
         go.setOnClickListener(v->{final boolean adding=append[0];append[0]=false;go.setEnabled(false);more.setEnabled(false);if(!adding){page[0]=0;shown[0]=0;seen.clear();nextUrl[0]="";activeQuery[0]=search.getText().toString().trim();results.removeAllViews();}final String q=activeQuery[0];
             new Thread(()->{try{
-                String url="https://thm.market.intl.xiaomi.com/thm/search/npage?category=Theme&keywords="+java.net.URLEncoder.encode(q.isEmpty()?"theme":q,"UTF-8")+"&page="+page[0];
+                String url="https://thm.market.intl.xiaomi.com/thm/search/v2/npage?category=Compound&keywords="+java.net.URLEncoder.encode(q.isEmpty()?"theme":q,"UTF-8")+"&page="+page[0];
                 org.json.JSONObject root=new org.json.JSONObject(new String(xtPublicGet(url,4*1024*1024),"UTF-8"));
                 if(!"0".equals(root.optString("apiCode")))throw new java.io.IOException("Xiaomi: "+root.optString("apiMessage","consulta recusada"));
                 org.json.JSONObject data=root.getJSONObject("apiData");
