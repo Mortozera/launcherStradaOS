@@ -1428,6 +1428,12 @@ public class Main extends Activity {
             case 8: showCar=true;showPlayer=true;playerLeft=true;sideDock=false;compactDock=true;noDock=false;dockLabels=false;dockCount=5;break;
             case 9: showCar=true;showPlayer=false;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=5;break;
             case 10: showCar=false;showPlayer=true;playerLeft=true;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=4;break;
+            case 11: showCar=false;showPlayer=true;playerLeft=false;sideDock=true;railLeft=false;compactDock=false;noDock=false;dockLabels=true;dockCount=5;break;
+            case 12: showCar=true;showPlayer=true;playerLeft=true;sideDock=false;compactDock=false;noDock=false;dockLabels=false;dockCount=6;break;
+            case 13: showCar=false;showPlayer=false;sideDock=false;compactDock=true;noDock=false;dockLabels=false;dockCount=6;break;
+            case 14: showCar=true;showPlayer=false;sideDock=true;railLeft=true;compactDock=false;noDock=false;dockLabels=true;dockCount=5;break;
+            case 15: showCar=false;showPlayer=true;playerLeft=false;sideDock=false;compactDock=false;noDock=false;dockLabels=false;dockCount=5;break;
+            case 16: showCar=true;showPlayer=true;playerLeft=false;sideDock=false;compactDock=true;noDock=false;dockLabels=true;dockCount=5;break;
         }
 
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
@@ -1666,6 +1672,7 @@ public class Main extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(true);
         timeTv = tv("", 30, TEXT, true);
+        if(xtStyle()>0){timeTv.setTypeface(Typeface.create(xtStyle()%3==0?"sans-serif-light":xtStyle()%3==1?"monospace":"sans-serif-condensed",Typeface.BOLD));timeTv.setTextColor(LIGHT?TEXT:HD_ACCENTS[xtStyle()-1]);}
         dateTv = tv("", 14, MUTED, false);
         dateTv.setPadding((int) (12 * s), 0, 0, 0);
         row.addView(timeTv);
@@ -1932,7 +1939,7 @@ public class Main extends Activity {
         carCard = card;
         // barra de abajo compacta: la foto crece y la velocidad baja; sin velocidad (carros sin GPS) la foto llena el resto
         // 2.20: velocímetro analógico o mixto: el recuadro de la velocidad crece 70 y la foto se achica lo mismo
-        final int speedo = carSpeed ? prefs.getInt("speedo", 0) : 0;
+        final int speedo = carSpeed ? (xtStyle()>0?(xtStyle()%3):prefs.getInt("speedo", 0)) : 0;
         // 2.20.1: el velocímetro analógico ocupa todo el ancho y el mantenimiento va debajo, dentro del arco
         // el recuadro y la foto quedan del tamaño de la 2.20; adentro, velocímetro centrado y barrita de mantenimiento abajo
         final float gx = speedo > 0 ? 70 : 0;
@@ -3985,7 +3992,7 @@ public class Main extends Activity {
         final FrameLayout card = card(audX, rowY, audW, cardH, CARD);
         // contenido centrado: la tarjeta es más ancha sin la del vehículo y más alta con la barra compacta
         final float dx = (audW - 248) / 2, dy = (cardH - 380) / 2;
-        final TextView audioLbl = tv("AUDIO", 11, MUTED, true);
+        final TextView audioLbl = tv(xtStyle()>0?"MÍDIA  /  "+HD_NAMES[xtStyle()-1].split(" ")[0]:"AUDIO", 11, MUTED, true);
         placeWrap(card, audioLbl, 18, 14);
         sourceTv = tv("", 11, RED, true);
         sourceTv.setGravity(Gravity.RIGHT);
@@ -4285,7 +4292,7 @@ public class Main extends Activity {
         // barra lateral agrupada (solo con los tamaños nuevos): cada botón ocupa lo justo y el grupo queda centrado
         final float step = sideDock && big ? Math.min(step0, cs0 + lblH + 16) : step0;
         final float railY0 = 12 + ((boardH - 24) - step * n) / 2;
-        final boolean appStyle = "apps".equals(prefs.getString("dock_style", "circle"));
+        final boolean appStyle = xtStyle()>0?xtStyle()%3==1:"apps".equals(prefs.getString("dock_style", "circle"));
         // botones a lo ancho: con 7 se usan las posiciones de siempre; con otra cantidad se reparten parejo
         final float slotW = n == 7 && !vertical ? 138 + ex / 6 : (948 + ex) / (float) n, itemW = Math.min(120, slotW - 4);
         final float x0 = n == 7 && !vertical ? 38 : 38 + (slotW - itemW) / 2;
@@ -8110,9 +8117,9 @@ public class Main extends Activity {
     }
 
     /** Temas premium (2.42): en cuadrícula, 2 por fila (3 con la vista vertical, que es alta), una miniatura por tema. */
-    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards"};
-    private static final int[] HD_ACCENTS={0xff00cbe8,0xffed4242,0xff438bc9,0xff22b6dc,0xffa57aef,0xffd0a56c,0xff7997b2,0xffa275ee,0xffd8ae45,0xff28bfa9};
-    private static final int[] HD_BASE={0xff071b29,0xff210e12,0xffe5edf5,0xff102c43,0xff24163f,0xff272321,0xff202832,0xff141321,0xff201b10,0xff132c30};
+    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards","XT Aero","XT Ocean","XT Sunset","XT Matrix","XT Silver","XT Rally"};
+    private static final int[] HD_ACCENTS={0xff00cbe8,0xffed4242,0xff438bc9,0xff22b6dc,0xffa57aef,0xffd0a56c,0xff7997b2,0xffa275ee,0xffd8ae45,0xff28bfa9,0xff62b9ff,0xff19c9bb,0xffff9455,0xff81db66,0xffa6b6ce,0xffefb52d};
+    private static final int[] HD_BASE={0xff071b29,0xff210e12,0xffe5edf5,0xff102c43,0xff24163f,0xff272321,0xff202832,0xff141321,0xff201b10,0xff132c30,0xff12233b,0xff092e38,0xff382020,0xff12251b,0xff29323e,0xff24201a};
     private int hdBlend(int a,int b,int pct){
         return android.graphics.Color.rgb(((a>>16&255)*(100-pct)+(b>>16&255)*pct)/100,((a>>8&255)*(100-pct)+(b>>8&255)*pct)/100,((a&255)*(100-pct)+(b&255)*pct)/100);
     }
@@ -8201,7 +8208,7 @@ public class Main extends Activity {
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
-        TextView note=tv("Dez layouts gratuitos com diferentes posições de mapa, mídia, veículo e atalhos. Prévia ilustrativa; os widgets reais são preservados.",12,MUTED,false);multiLine(note);body.addView(note);
+        TextView note=tv("Dezesseis layouts gratuitos com diferentes posições de mapa, mídia, veículo e atalhos. Prévia ilustrativa; os widgets reais são preservados.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
         for(int i=0;i<HD_NAMES.length;i++){
             final int n=i;final boolean light=hdPreviewLight;
@@ -8211,7 +8218,7 @@ public class Main extends Activity {
             ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
             preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
             cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
-            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto","Veículo e música • barra inferior","Música à esquerda • barra compacta","Veículo e mapa • barra inferior","Mapa e música • atalhos amplos"};
+            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto","Veículo e música • barra inferior","Música à esquerda • barra compacta","Veículo e mapa • barra inferior","Mapa e música • atalhos amplos","Mapa e mídia • barra lateral","Veículo e mídia • instrumentos","Mapa amplo • barra compacta","Veículo e mapa • instrumentos","Música e mapa • barra inferior","Veículo e mídia • estilo rally"};
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
@@ -9466,9 +9473,21 @@ public class Main extends Activity {
         parent.addView(v, lp);
     }
 
+    private int xtStyle(){return prefs==null?0:Math.max(0,Math.min(HD_NAMES.length,prefs.getInt("hd_theme",0)));}
+    private GradientDrawable xtSurface(int color,boolean button){
+        int n=xtStyle()-1;
+        if(n<0)return round(color,20);
+        int accent=HD_ACCENTS[n];
+        int variant=n%4;
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{hdBlend(color,accent,LIGHT?8:22),color});
+        if(button&&variant==0)d.setShape(GradientDrawable.OVAL);
+        else d.setCornerRadius((variant==0?28:variant==1?9:variant==2?18:5)*s);
+        d.setStroke(Math.max(1,(int)(s*(variant==0?2:1))),hdBlend(color,accent,variant==0?85:45));
+        return d;
+    }
     private FrameLayout card(float x, float y, float w, float hh, int color) {
         FrameLayout c = new FrameLayout(this);
-        c.setBackground(round(color, 20));
+        c.setBackground(xtStyle()>0?xtSurface(color,false):round(color,20));
         place(board, c, x, y, w, hh);
         return c;
     }
@@ -9486,7 +9505,7 @@ public class Main extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setColor(color);
-        f.setBackground(g);
+        f.setBackground(xtStyle()>0?xtSurface(color,true):g);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (ic * s), (int) (ic * s));
         lp.gravity = Gravity.CENTER;
         ImageView iv = icon(name, ic);
