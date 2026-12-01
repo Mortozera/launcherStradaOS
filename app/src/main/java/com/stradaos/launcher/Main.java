@@ -8379,6 +8379,28 @@ public class Main extends Activity {
             p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,labels[k],x+z/2,y+z*.6f,side?19:23,0xffffffff);p.setTextAlign(android.graphics.Paint.Align.LEFT);
         }return b;
     }
+    private void openThemeHubCatalog(){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://themes.xiaomithemess.com/")));}catch(Exception e){toast("Navegador indisponível");}
+    }
+    private void downloadXtMtzUrl(final int slot){
+        final android.widget.EditText input=new android.widget.EditText(this);input.setHint("https://.../tema.mtz");input.setSingleLine(true);
+        new AlertDialog.Builder(this).setTitle("Baixar MTZ autorizado").setMessage("Cole um link HTTPS público de um pacote MTZ autorizado. Links que exigem login devem ser baixados no site oficial.").setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Baixar",(d,w)->{
+            final String url=input.getText().toString().trim();
+            new Thread(()->{
+                java.net.HttpURLConnection c=null;java.io.File temp=new java.io.File(getCacheDir(),"xt-download-"+System.nanoTime()+".mtz");
+                try{
+                    java.net.URL u=new java.net.URL(url);if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null)throw new java.io.IOException();
+                    c=(java.net.HttpURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);
+                    if(c.getResponseCode()!=200)throw new java.io.IOException();
+                    try(java.io.InputStream in=c.getInputStream();java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){byte[] b=new byte[8192];long total=0;int k;while((k=in.read(b))!=-1){total+=k;if(total>32L*1024*1024)throw new java.io.IOException();out.write(b,0,k);}}
+                    try(java.util.zip.ZipFile z=new java.util.zip.ZipFile(temp)){if(z.size()==0||z.size()>2048)throw new java.io.IOException();}
+                    final java.io.File dest=new java.io.File(getFilesDir(),"xt-downloaded-"+slot+".mtz");if(!temp.renameTo(dest))throw new java.io.IOException();
+                    h.post(()->importXtMtz(Uri.fromFile(dest),slot));
+                }catch(Exception e){temp.delete();h.post(()->toast("Download indisponível, protegido ou arquivo inválido"));}
+                finally{if(c!=null)c.disconnect();}
+            }).start();
+        }).show();
+    }
     private void hdGallery(LinearLayout body,boolean portrait){
         try{
             org.json.JSONArray cached=new org.json.JSONArray(prefs.getString("xt_catalog_cache","[]"));
@@ -8386,6 +8408,7 @@ public class Main extends Activity {
         }catch(Exception ignored){}
         refreshHdCatalog();
         LinearLayout options=section(body,"Personalização HD");
+        row(options,"ThemeHub online","Abrir catálogo oficial no navegador",null,()->openThemeHubCatalog());
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
@@ -8403,6 +8426,9 @@ public class Main extends Activity {
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
+            android.widget.Button onlineMtz=new android.widget.Button(this);onlineMtz.setText("Baixar MTZ por link");onlineMtz.setOnClickListener(v->downloadXtMtzUrl(n));cell.addView(onlineMtz);
+            java.io.File cachedMtz=new java.io.File(getFilesDir(),"xt-downloaded-"+n+".mtz");
+            if(cachedMtz.exists()){android.widget.Button cachedButton=new android.widget.Button(this);cachedButton.setText("Importar MTZ baixado");cachedButton.setOnClickListener(v->importXtMtz(Uri.fromFile(cachedMtz),n));cell.addView(cachedButton);}
             android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));cell.addView(mtz);
             android.widget.Button font=new android.widget.Button(this);font.setText("Importar fonte MTZ");font.setOnClickListener(v->pickXtMtzFont(n));cell.addView(font);
             if(new java.io.File(getFilesDir(),"xt-font-"+n).exists()){android.widget.Button resetFont=new android.widget.Button(this);resetFont.setText("Restaurar fonte padrão");resetFont.setOnClickListener(v->{if(new java.io.File(getFilesDir(),"xt-font-"+n).delete()){xtMtzFonts.remove(n);rebuild();showSettings(C_STYLE);}});cell.addView(resetFont);}
