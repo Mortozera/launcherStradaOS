@@ -1939,7 +1939,7 @@ public class Main extends Activity {
         carCard = card;
         // barra de abajo compacta: la foto crece y la velocidad baja; sin velocidad (carros sin GPS) la foto llena el resto
         // 2.20: velocímetro analógico o mixto: el recuadro de la velocidad crece 70 y la foto se achica lo mismo
-        final int speedo = carSpeed ? (xtStyle()>0?(xtStyle()%3):prefs.getInt("speedo", 0)) : 0;
+        final int speedo = carSpeed ? (xtStyle()>0?2:prefs.getInt("speedo", 0)) : 0;
         // 2.20.1: el velocímetro analógico ocupa todo el ancho y el mantenimiento va debajo, dentro del arco
         // el recuadro y la foto quedan del tamaño de la 2.20; adentro, velocímetro centrado y barrita de mantenimiento abajo
         final float gx = speedo > 0 ? 70 : 0;
@@ -2026,7 +2026,8 @@ public class Main extends Activity {
             lbl.setVisibility(View.GONE);
             sv.setVisibility(View.GONE);
             carGauge = new Gauge(this, s);
-            carGauge.setColors(RED, TEXT, SOFT);
+            carGauge.setColors(xtStyle()>0?HD_ACCENTS[xtStyle()-1]:RED, TEXT, SOFT);
+            carGauge.setXtStyle(xtStyle());
             carGauge.setUnit(useMph());
             carGauge.setNumber(speedo == 2);
             // Velocímetro centrado, lo más grande que quepa; debajo (afuera del velocímetro) la barrita del mantenimiento
