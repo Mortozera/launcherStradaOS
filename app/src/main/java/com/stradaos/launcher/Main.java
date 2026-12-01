@@ -8148,6 +8148,33 @@ public class Main extends Activity {
     private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
     private boolean hdPreviewLight=false;
     private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
+    private int xtWallpaperSlot=-1;
+    private void pickXtWallpaper(int n){
+        xtWallpaperSlot=n;
+        Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        try{startActivityForResult(i,7401);}catch(Exception e){toast("Seletor de imagens indisponível");}
+    }
+    private void previewXtWallpaper(final Uri uri,final int n){
+        try{
+            android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,o);}
+            if(o.outWidth<=0||o.outHeight<=0||o.outWidth>20000||o.outHeight>20000)throw new java.io.IOException();
+            o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1920)o.inSampleSize*=2;o.inJustDecodeBounds=false;
+            final Bitmap b;try(java.io.InputStream in=getContentResolver().openInputStream(uri)){b=android.graphics.BitmapFactory.decodeStream(in,null,o);}
+            if(b==null)throw new java.io.IOException();
+            LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+            ImageView preview=new ImageView(this);preview.setImageBitmap(b);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            panel.addView(preview,new LinearLayout.LayoutParams(-1,(int)(180*s)));
+            final android.widget.SeekBar opacity=new android.widget.SeekBar(this);opacity.setMax(80);opacity.setProgress(prefs.getInt("hd_opacity",45));panel.addView(opacity);
+            new AlertDialog.Builder(this).setTitle("Papel de parede — "+HD_NAMES[n]).setView(panel).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",(d,w)->{
+                java.io.File dst=hdPhotoFile(n),tmp=new java.io.File(dst.getPath()+".import");
+                try{try(java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){if(!b.compress(Bitmap.CompressFormat.JPEG,90,out))throw new java.io.IOException();}
+                    if(!tmp.renameTo(dst))throw new java.io.IOException();
+                    prefs.edit().putInt("hd_opacity",opacity.getProgress()).apply();rebuild();showSettings(C_STYLE);toast("Fundo salvo offline");
+                }catch(Exception e){tmp.delete();toast("Não foi possível salvar a imagem");}
+            }).show();
+        }catch(Exception e){toast("Imagem inválida ou indisponível");}
+    }
     private Bitmap hdPhoto(int n){return android.graphics.BitmapFactory.decodeFile(hdPhotoFile(n).getAbsolutePath());}
     private void attachXtSmartDock(){
         if(!prefs.getBoolean("xt_smart_dock",false))return;
@@ -8296,6 +8323,8 @@ public class Main extends Activity {
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
+            android.widget.Button local=new android.widget.Button(this);local.setText("Importar fundo");local.setOnClickListener(v->pickXtWallpaper(n));cell.addView(local);
+            if(hdPhotoFile(n).exists()){android.widget.Button clear=new android.widget.Button(this);clear.setText("Remover fundo");clear.setOnClickListener(v->{new AlertDialog.Builder(this).setTitle("Remover fundo deste tema?").setPositiveButton("Remover",(d,w)->{if(hdPhotoFile(n).delete()){rebuild();showSettings(C_STYLE);}else toast("Não foi possível remover");}).setNegativeButton("Cancelar",null).show();});cell.addView(clear);}
             android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar":"Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
         }
     }
@@ -10804,6 +10833,7 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if(req==7401){int n=xtWallpaperSlot;xtWallpaperSlot=-1;if(res==RESULT_OK&&data!=null&&data.getData()!=null&&n>=0&&n<HD_NAMES.length)previewXtWallpaper(data.getData(),n);return;}
         if(req>=9300&&req<=9302){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importUltimateResource(data.getData(),req-9300);return;}
         if (req == 919) {
             if(res==RESULT_OK && data!=null && data.getData()!=null) importVisualTheme(data.getData());
