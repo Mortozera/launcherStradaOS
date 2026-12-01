@@ -11594,6 +11594,11 @@ public class Main extends Activity {
     }
 
     private void catStyle(LinearLayout body) {
+        LinearLayout extra=section(body,"Coleções 3D e recursos");
+        row(extra,"50 cenários 3D","Prévia interativa antes de aplicar",null,()->openSceneGallery());
+        row(extra,"Jeep Renegade 3D","10 cenários com veículo",null,()->openJeepGallery());
+        row(extra,"Mais coleções","LiteDash e Ultimate",null,()->openThemeGallery());
+        row(extra,"Recursos online","Modelos, texturas, fontes e ícones",null,()->openOnlineResources());
         secThemeOwn(body);   // 2.42: lo propio del tema premium puesto (antes en Pantalla de inicio)
         TextView intro = tv("Cambia el aspecto de la pantalla de inicio con un toque. Puedes seguir ajustando cada detalle en las demás secciones.", 13, MUTED, false);
         multiLine(intro);
@@ -12044,6 +12049,10 @@ public class Main extends Activity {
     }
 
     private void catLook(LinearLayout body) {
+        LinearLayout extra=section(body,"Personalização avançada");
+        row(extra,"Editor visual","Cores e efeitos animados",null,()->openVisualEditor());
+        row(extra,"Biblioteca 3D","Cenários e veículos",null,()->openSceneGallery());
+        row(extra,"Recursos online","Fontes, ícones e texturas",null,()->openOnlineResources());
         LinearLayout c = section(body, "Tema");
         String t = prefs.getString("theme", "dark");
         final String[] themes = {"dark", "light", "auto", "system"};
@@ -13112,6 +13121,7 @@ public class Main extends Activity {
                 prefs.getBoolean("welcome_voice", true), new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("welcome_voice", i == 1).apply(); showSettings(settingsCat);
                 }});
+            row(hm, "Escolher voz da saudação", "Ouvir e baixar vozes", null, ()->openVoicePicker());
             row(hm, "Ver la bienvenida", prefs.getString("user_name", "").trim().length() == 0
                     ? "Para que te salude por tu nombre, escríbelo en Tu vehículo → Tu nombre" : null, null,
                 new Runnable() { public void run() { showWelcome(-1); } });
@@ -13396,7 +13406,7 @@ public class Main extends Activity {
         w.freezeAt = freeze;
         if (freeze < 0 && prefs.getBoolean("welcome_voice", true)) {
             try { if (welcomeVoice != null) welcomeVoice.shutdown(); } catch (Throwable ignored) { }
-            final Welcome.Voice v = new Welcome.Voice(this, g + ".", I18n.loc);
+            final Welcome.Voice v = new Welcome.Voice(this, g + ".", I18n.loc, prefs.getString("welcome_voice_name",""));
             welcomeVoice = v;
             w.voice = v;
             w.onImpact = new Runnable() { public void run() { v.speak(); } };
@@ -14770,7 +14780,7 @@ public class Main extends Activity {
                 tile.addView(preview,new LinearLayout.LayoutParams(-1,(int)(100*getResources().getDisplayMetrics().density)));
                 TextView label=new TextView(this);label.setText(JEEP_THEMES[j]);label.setGravity(Gravity.CENTER);tile.addView(label);
                 row.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
-                tile.setOnClickListener(new View.OnClickListener(){public void onClick(View v){prefs.edit().putInt("jeep_theme",n+1).putInt("scene_theme",0).putInt("litedash_theme",0).putInt("ultimate_theme",0).putInt("accent",JEEP_COLORS[n]).putInt("control_accent",JEEP_COLORS[n]).apply();applyAccent();rebuild();d.dismiss();}});
+                tile.setOnClickListener(v->{d.dismiss();previewUltimateScene(n,true);});
             }panel.addView(row);
         }
         android.widget.Switch rotate=new android.widget.Switch(this);rotate.setText("Rotação automática");rotate.setChecked(prefs.getBoolean("jeep_rotate",false));panel.addView(rotate);
@@ -14820,6 +14830,36 @@ public class Main extends Activity {
         for(int i=0;i<6;i++){float[] f=new float[13];for(int k=0;k<4;k++)System.arraycopy(v[sides[i][k]],0,f,k*3,3);float shade=i==4?1f:i==0||i==3?.83f:.65f;f[12]=Float.intBitsToFloat(android.graphics.Color.rgb((int)(android.graphics.Color.red(color)*shade),(int)(android.graphics.Color.green(color)*shade),(int)(android.graphics.Color.blue(color)*shade)));faces.add(f);}
     }
 
+
+    private void openOnlineResources(){
+        String[] names={"Modelos 3D — Sketchfab","Cenários HDRI — Poly Haven","Texturas — ambientCG","Fontes — Google Fonts","Ícones — Material Symbols","Vozes — instalar pelo Android","Temas e atualizações — GitHub"};
+        String[] urls={"https://sketchfab.com/search?type=models","https://polyhaven.com/hdris","https://ambientcg.com/","https://fonts.google.com/","https://fonts.google.com/icons","","https://github.com/Mortozera/launcherStradaOS/releases"};
+        new AlertDialog.Builder(this).setTitle("Recursos online — confira a licença antes de baixar").setItems(names,(d,i)->{try{if(i==5)startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));else startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(urls[i])));}catch(Exception e){toast("Nenhum aplicativo compatível");}}).setNegativeButton("Fechar",null).show();
+    }
+    private void previewUltimateScene(final int n,final boolean jeep){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        final float[] angle={.12f};
+        final View preview=new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);protected void onDraw(android.graphics.Canvas c){if(jeep)drawJeepScene(c,p,getWidth(),getHeight(),n,angle[0],prefs.getInt("jeep_paint",0xfff5f5f5),true);else drawScene(c,p,getWidth(),getHeight(),n,SCENE_COLORS[n],angle[0]);}};
+        panel.addView(preview,new LinearLayout.LayoutParams(-1,(int)(getResources().getDisplayMetrics().heightPixels*.48f)));
+        TextView label=new TextView(this);label.setText("Gire a cena • prévia antes de aplicar");panel.addView(label);
+        android.widget.SeekBar seek=new android.widget.SeekBar(this);seek.setMax(360);seek.setProgress(43);panel.addView(seek);
+        seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(android.widget.SeekBar b){}public void onStopTrackingTouch(android.widget.SeekBar b){}public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){angle[0]=v/360f;preview.invalidate();}});
+        new AlertDialog.Builder(this).setTitle(jeep?JEEP_THEMES[n]:SCENE_NAMES[n]).setView(panel).setPositiveButton("Aplicar",(d,w)->{int color=jeep?JEEP_COLORS[n]:SCENE_COLORS[n];prefs.edit().putInt("jeep_theme",jeep?n+1:0).putInt("scene_theme",jeep?0:n+1).putInt("litedash_theme",0).putInt("ultimate_theme",0).putInt("accent",color).putInt("control_accent",color).apply();applyAccent();rebuild();}).setNegativeButton("Voltar",(d,w)->{if(jeep)openJeepGallery();else openSceneGallery();}).show();
+    }
+    private android.speech.tts.TextToSpeech voicePicker;
+    private void openVoicePicker(){
+        if(android.os.Build.VERSION.SDK_INT<21){toast("Seleção de voz requer Android 5");return;}
+        if(voicePicker!=null)voicePicker.shutdown();
+        voicePicker=new android.speech.tts.TextToSpeech(this,status->h.post(()->{
+            if(status!=android.speech.tts.TextToSpeech.SUCCESS||voicePicker==null){toast("Motor de voz indisponível");return;}
+            java.util.ArrayList<android.speech.tts.Voice> voices=new java.util.ArrayList<>();
+            java.util.Set<android.speech.tts.Voice> all=voicePicker.getVoices();if(all!=null)for(android.speech.tts.Voice v:all)if("pt".equals(v.getLocale().getLanguage()))voices.add(v);
+            java.util.Collections.sort(voices,(a,b)->a.getName().compareTo(b.getName()));
+            String[] labels=new String[voices.size()+1];labels[0]="Baixar vozes / instalar dados";for(int i=0;i<voices.size();i++)labels[i+1]=voices.get(i).getName()+" • "+(voices.get(i).isNetworkConnectionRequired()?"online":"local");
+            new AlertDialog.Builder(this).setTitle("Voz da saudação").setItems(labels,(d,i)->{if(i==0){try{startActivity(new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));}catch(Exception e){toast("Instale um motor de voz compatível");}}else{android.speech.tts.Voice v=voices.get(i-1);prefs.edit().putString("welcome_voice_name",v.getName()).apply();voicePicker.setVoice(v);voicePicker.speak("Bem-vindo ao StradaOS",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"preview");}}).setNegativeButton("Fechar",null).show();
+        }));
+    }
+
     private void openSceneGallery(){
         final LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(12,12,12,12);
         final AlertDialog d=new AlertDialog.Builder(this).create();
@@ -14835,10 +14875,7 @@ public class Main extends Activity {
                 tile.addView(preview,new LinearLayout.LayoutParams(-1,(int)(85*getResources().getDisplayMetrics().density)));
                 TextView label=new TextView(this);label.setText(SCENE_NAMES[j]);label.setGravity(Gravity.CENTER);tile.addView(label);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(4,4,4,4);row.addView(tile,lp);
-                tile.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
-                    prefs.edit().putInt("scene_theme",index+1).putInt("control_accent",SCENE_COLORS[index]).putInt("accent",SCENE_COLORS[index]).putInt("ultimate_theme",0).putInt("litedash_theme",0).apply();
-                    applyAccent();rebuild();d.dismiss();
-                }});
+                tile.setOnClickListener(v->{d.dismiss();previewUltimateScene(index,false);});
             }panel.addView(row);
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
