@@ -8486,23 +8486,20 @@ public class Main extends Activity {
             org.json.JSONArray arr=(org.json.JSONArray)node;out.append(path).append(" [").append(arr.length()).append(" itens]\\n".replace("\\n","\n"));
             for(int i=0;i<Math.min(2,arr.length());i++)xiaomiResponseShape(arr.opt(i),path+"["+i+"]",out,depth+1);
         }else{
-            out.append(path).append(": ").append(node==null?"null":node.getClass().getSimpleName()).append('\n');
+            out.append(path).append(": ").append(node==null||node==org.json.JSONObject.NULL?"null":node.getClass().getSimpleName()).append('\n');
         }
     }
     private void collectXiaomiThemes(Object node,org.json.JSONArray out)throws org.json.JSONException{
-        if(node instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)node;for(int i=0;i<a.length();i++)collectXiaomiThemes(a.opt(i),out);return;}
+        if(node instanceof org.json.JSONArray){org.json.JSONArray arr=(org.json.JSONArray)node;for(int i=0;i<arr.length();i++)collectXiaomiThemes(arr.opt(i),out);return;}
         if(!(node instanceof org.json.JSONObject))return;
         org.json.JSONObject o=(org.json.JSONObject)node;
-        String id="",title=o.optString("title",o.optString("name",""));
-        for(String field:new String[]{"link","id","resourceId","themeId","productId"}){
-            java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").matcher(o.optString(field,""));
-            if(m.find()){id=m.group();break;}
-        }
-        if(!id.isEmpty()&&!title.isEmpty()){
-            String pic=o.optString("pic",o.optString("thumbnailUrl",o.optString("previewUrl",""))),base=o.optString("root","");
-            String thumb=pic.startsWith("https://")?pic:"";
-            if(thumb.isEmpty()&&base.startsWith("https://")&&!pic.isEmpty())try{thumb=new java.net.URL(new java.net.URL(base),pic).toString();}catch(Exception ignored){}
-            org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("name",title);item.put("download_url",id);item.put("thumbnail_url",thumb);out.put(item);
+        String id=o.optString("uuid",""),name=o.optString("name","");
+        if("THEME".equalsIgnoreCase(o.optString("productType"))&&id.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")&&!name.isEmpty()&&o.optDouble("currentPriceInCent",-1)==0){
+            String pic=o.optString("pic",""),base=o.optString("imageUrl",""),thumb="";
+            if(pic.startsWith("https://"))thumb=pic;
+            else if(!pic.isEmpty()&&base.startsWith("https://"))try{thumb=new java.net.URL(new java.net.URL(base),pic).toString();}catch(Exception ignored){}
+            else if(base.startsWith("https://")&&!base.endsWith("/"))thumb=base;
+            org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("name",name);item.put("download_url",id);item.put("thumbnail_url",thumb);out.put(item);
         }
         java.util.Iterator<String> keys=o.keys();while(keys.hasNext())collectXiaomiThemes(o.opt(keys.next()),out);
     }
