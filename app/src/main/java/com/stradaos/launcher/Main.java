@@ -1358,7 +1358,7 @@ public class Main extends Activity {
     private void build(int W, int H) {
         build0(W, H);
         attachVehicle();
-        if (prefs.getInt("hd_theme",0)>0) return;
+        if (prefs.getInt("hd_theme",0)>0) { attachHdPhoto(); return; }
         if (prefs.getBoolean("advanced_customization_enabled", false)) {
             attachCockpitShortcut();
             attachUltimateResources();
@@ -8104,6 +8104,41 @@ public class Main extends Activity {
     private int hdBackground(int n,boolean light){return light?hdBlend(HD_BASE[n],0xffffffff,91):HD_BASE[n];}
     private int hdCard(int n,boolean light){return light?0xffffffff:hdBlend(HD_BASE[n],0xffffffff,9);}
     private boolean hdPreviewLight=false;
+    private java.io.File hdPhotoFile(int n){return new java.io.File(getFilesDir(),"hd_photo_"+n+".jpg");}
+    private Bitmap hdPhoto(int n){return android.graphics.BitmapFactory.decodeFile(hdPhotoFile(n).getAbsolutePath());}
+    private void attachHdPhoto(){
+        int n=prefs.getInt("hd_theme",0)-1;if(n<0||n>=HD_NAMES.length)return;
+        Bitmap photo=hdPhoto(n);if(photo==null)return;
+        ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setImageBitmap(photo);
+        image.setAlpha(LIGHT?.18f:.32f);image.setClickable(false);image.setFocusable(false);
+        root.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void downloadHdPhoto(final int n){
+        final android.widget.EditText url=new android.widget.EditText(this);url.setSingleLine(true);url.setHint("https://.../imagem.jpg");url.setInputType(17);
+        new AlertDialog.Builder(this).setTitle("Baixar imagem HD — "+HD_NAMES[n]).setMessage("Cole o endereço HTTPS direto de uma imagem que você tem permissão para usar. JPG, PNG ou WebP, até 12 MB.").setView(url)
+        .setPositiveButton("Baixar",(d,w)->{
+            final String address=url.getText().toString().trim();toast("Baixando imagem...");
+            new Thread(()->{
+                java.net.HttpURLConnection conn=null;Bitmap bitmap=null;java.io.File temp=null;
+                try{
+                    java.net.URL u=new java.net.URL(address);if(!"https".equalsIgnoreCase(u.getProtocol())||u.getUserInfo()!=null)throw new java.io.IOException("Use HTTPS");
+                    conn=(java.net.HttpURLConnection)u.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(20000);
+                    if(conn.getResponseCode()!=200)throw new java.io.IOException("HTTP "+conn.getResponseCode());
+                    java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int total=0;
+                    try(java.io.InputStream in=conn.getInputStream()){int count;while((count=in.read(buffer))!=-1){total+=count;if(total>12*1024*1024)throw new java.io.IOException("Imagem muito grande");bytes.write(buffer,0,count);}}
+                    byte[] data=bytes.toByteArray();android.graphics.BitmapFactory.Options opt=new android.graphics.BitmapFactory.Options();opt.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,opt);
+                    if(opt.outWidth<=0||opt.outHeight<=0||opt.outWidth>20000||opt.outHeight>20000)throw new java.io.IOException("Imagem inválida");
+                    opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>1920)opt.inSampleSize*=2;opt.inJustDecodeBounds=false;
+                    bitmap=android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,opt);if(bitmap==null)throw new java.io.IOException("Formato inválido");
+                    temp=java.io.File.createTempFile("hd_photo_",".tmp",getFilesDir());
+                    try(java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){if(!bitmap.compress(Bitmap.CompressFormat.JPEG,90,out))throw new java.io.IOException("Falha ao salvar");}
+                    if(!temp.renameTo(hdPhotoFile(n)))throw new java.io.IOException("Falha ao substituir imagem");
+                    h.post(()->{if(isFinishing())return;rebuild();showSettings(C_STYLE);toast("Imagem HD baixada");});
+                }catch(Exception ex){h.post(()->toast("Falha no download: "+ex.getMessage()));}
+                finally{if(conn!=null)conn.disconnect();if(bitmap!=null)bitmap.recycle();if(temp!=null)temp.delete();}
+            }).start();
+        }).setNegativeButton("Cancelar",null).show();
+    }
     private Bitmap hdPreview(int n,boolean light,boolean portrait){
         int w=portrait?1080:1920,h=portrait?1920:1080;
         Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
@@ -8112,6 +8147,7 @@ public class Main extends Activity {
         c.scale(w/1920f,h/1080f);
         int bg=hdBackground(n,light),card=hdCard(n,light),accent=HD_ACCENTS[n],fg=light?0xff14161b:0xfff2f3f5;
         c.drawColor(bg);
+        Bitmap photo=hdPhoto(n);if(photo!=null){p.setAlpha(light?46:82);c.drawBitmap(photo,null,new android.graphics.RectF(0,0,1920,1080),p);p.setAlpha(255);photo.recycle();}
         p.setColor(fg);p.setTextSize(66);c.drawText("08:15",64,95,p);p.setTextSize(30);c.drawText("StradaOS  •  "+HD_NAMES[n],64,148,p);
         p.setColor(card);c.drawRoundRect(new android.graphics.RectF(60,190,1120,900),32,32,p);c.drawRoundRect(new android.graphics.RectF(1150,190,1860,530),32,32,p);c.drawRoundRect(new android.graphics.RectF(1150,560,1860,900),32,32,p);
         c.save();c.clipRect(80,210,1100,880);p.setColor(light?0xffe2e8e1:0xff26332e);c.drawRect(80,210,1100,880,p);
@@ -8135,6 +8171,7 @@ public class Main extends Activity {
             ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
             preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
             cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
+            android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
             android.widget.Button apply=new android.widget.Button(this);apply.setText("Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
         }
     }
