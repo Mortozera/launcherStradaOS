@@ -14638,7 +14638,32 @@ public class Main extends Activity {
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
         dialog.setTitle("Galeria de temas");dialog.setView(scroll);
+        dialog.setButton(DialogInterface.BUTTON_POSITIVE,"Temas 3D",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSpatialThemes();}});
         dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Editor avançado",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openVisualEditor();}});dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+    }
+    private void openSpatialThemes(){
+        final String[] names={"Desativado","Cristal orbital","Túnel neon","Onda espacial","Cubo holográfico"};
+        new android.app.AlertDialog.Builder(this).setTitle("Temas 3D").setSingleChoiceItems(names,prefs.getInt("spatial_theme",0),new DialogInterface.OnClickListener(){
+            public void onClick(DialogInterface d,int w){prefs.edit().putInt("spatial_theme",w).putBoolean("visual_effects",w!=0).apply();rebuild();d.dismiss();}
+        }).setNegativeButton("Fechar",null).show();
+    }
+    private void drawSpatial(android.graphics.Canvas c,android.graphics.Paint p,float w,float hh,float t,int color,int strength){
+        int mode=prefs.getInt("spatial_theme",0);
+        if(mode==0)return;
+        p.setColor((color&0xffffff)|(Math.min(120,strength*2)<<24));p.setStrokeWidth(1.5f);p.setStyle(android.graphics.Paint.Style.STROKE);
+        float cx=w*.5f,cy=hh*.5f,scale=Math.min(w,hh)*.28f;
+        if(mode==2){
+            for(int k=0;k<12;k++){float z=(k/12f+t)%1f;float radius=scale/(.25f+z*2);c.drawOval(cx-radius,cy-radius*.65f,cx+radius,cy+radius*.65f,p);}
+        }else if(mode==3){
+            for(int k=0;k<9;k++){android.graphics.Path path=new android.graphics.Path();for(int i=0;i<=32;i++){float x=i/32f*w;float y=cy+(k-4)*hh*.07f+(float)Math.sin(i*.25+k*.5+t*6.283)*hh*.08f;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}c.drawPath(path,p);}
+        }else{
+            float[][] vertices=mode==1?new float[][]{{0,-1,0},{1,0,0},{0,0,1},{-1,0,0},{0,0,-1},{0,1,0}}:new float[][]{{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}};
+            int[][] edges=mode==1?new int[][]{{0,1},{0,2},{0,3},{0,4},{5,1},{5,2},{5,3},{5,4},{1,2},{2,3},{3,4},{4,1}}:new int[][]{{0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7}};
+            float[][] points=new float[vertices.length][2];double a=t*6.283;
+            for(int i=0;i<vertices.length;i++){float[] v=vertices[i];double x=v[0]*Math.cos(a)+v[2]*Math.sin(a),z=-v[0]*Math.sin(a)+v[2]*Math.cos(a);double y=v[1]*.94-z*.34;z=v[1]*.34+z*.94;double f=3/(4+z);points[i][0]=cx+(float)(x*f)*scale;points[i][1]=cy+(float)(y*f)*scale;}
+            for(int[] e:edges)c.drawLine(points[e[0]][0],points[e[0]][1],points[e[1]][0],points[e[1]][1],p);
+        }
+        p.setStyle(android.graphics.Paint.Style.FILL);
     }
     private void attachThemeEffects() {
         if (!prefs.getBoolean("visual_effects",false)) return;
@@ -14663,6 +14688,7 @@ public class Main extends Activity {
                         c.drawCircle(x,y,1+depth*3,paint);
                     }
                 }
+                drawSpatial(c,paint,w,hh,t,color,strength);
                 postInvalidateDelayed(100);
             }
         };
