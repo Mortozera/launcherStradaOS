@@ -9407,6 +9407,7 @@ public class Main extends Activity {
             feedMap(l);
             sunSpot(l.getLatitude(), l.getLongitude());
             saveLoc(l);
+            cockpitSample(l);
         }
         public void onStatusChanged(String p, int st, Bundle e) { }
         public void onProviderEnabled(String p) { }
@@ -14518,6 +14519,124 @@ public class Main extends Activity {
         try { openDrawer0(); } finally { s = keep; }
     }
 
+    // Optional cockpit: uses the existing StradaOS OBD and media engines.
+    private long cockpitLastSample;
+    private void cockpitSample(Location l) {
+        if (!prefs.getBoolean("cockpit_record", false) || !l.hasSpeed() || l.getSpeed() < 1.4f) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - cockpitLastSample < 5000) return;
+        cockpitLastSample = now;
+        java.io.File f = new java.io.File(getFilesDir(), "cockpit-trips.csv");
+        try {
+            if (f.length() > 5000000) return;
+            java.io.FileWriter w = new java.io.FileWriter(f, true);
+            try {
+                if (f.length() == 0) w.write("timestamp,latitude,longitude,kmh,rpm,liters_per_hour\n");
+                w.write(String.format(java.util.Locale.US, "%d,%.6f,%.6f,%.1f,%s,%s\n",
+                    l.getTime(), l.getLatitude(), l.getLongitude(), l.getSpeed()*3.6f,
+                    cockpitSensor(Obd.RPM), cockpitSensor(Obd.FUEL_H)));
+            } finally { w.close(); }
+        } catch (java.io.IOException e) { android.util.Log.w("Cockpit", "Trip log", e); }
+    }
+
+    private String cockpitSensor(Obd.Sensor sensor) {
+        if (!obdOn() || Obd.status != Obd.LIVE || obdDemoAddr() || !sensor.has()
+                || SystemClock.elapsedRealtime() - sensor.at > 5000) return "--";
+        return String.format(java.util.Locale.US, "%.1f", sensor.value);
+    }
+
+    private void openCockpit() {
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(20, 12, 20, 12);
+        panel.setBackgroundColor(0xff101820);
+        final TextView metrics = new TextView(this);
+        metrics.setTextColor(0xff67e8f9);
+        metrics.setTextSize(24);
+        panel.addView(metrics);
+        final TextView track = new TextView(this);
+        track.setTextColor(0xffffffff);
+        track.setTextSize(18);
+        panel.addView(track);
+        LinearLayout controls = new LinearLayout(this);
+        String[] names = {"Anterior", "Play/Pausa", "Próxima"};
+        int[] keys = {KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT};
+        for (int j = 0; j < keys.length; j++) {
+            android.widget.Button b = new android.widget.Button(this);
+            b.setText(names[j]); b.setOnClickListener(mediaClick(keys[j]));
+            controls.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        panel.addView(controls);
+        android.widget.Switch record = new android.widget.Switch(this);
+        record.setText("Registrar viagens (GPS local)");
+        record.setTextColor(0xffffffff);
+        record.setChecked(prefs.getBoolean("cockpit_record", false));
+        record.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                prefs.edit().putBoolean("cockpit_record", checked).apply();
+            }
+        });
+        panel.addView(record);
+        android.widget.Button history = new android.widget.Button(this);
+        history.setText("Histórico de viagens");
+        history.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showCockpitHistory(); }
+        });
+        panel.addView(history);
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+            .setTitle("Cockpit digital").setView(panel).setNegativeButton("Fechar", null).create();
+        final Runnable refresh = new Runnable() {
+            public void run() {
+                if (!dialog.isShowing()) return;
+                float speed = obdKmh();
+                if (Float.isNaN(speed)) speed = lastOk && SystemClock.elapsedRealtime()-lastFix < 5000 ? lastKmh : Float.NaN;
+                metrics.setText((Float.isNaN(speed) ? "--" : String.format(java.util.Locale.US, "%.0f", speed)) + " km/h\n"
+                    + cockpitSensor(Obd.RPM) + " RPM  |  " + cockpitSensor(Obd.COOLANT) + " °C\n"
+                    + cockpitSensor(Obd.VOLT) + " V  |  " + cockpitSensor(Obd.CONSUMPTION) + " L/100 km\n"
+                    + cockpitSensor(Obd.FUEL_H) + " L/h");
+                track.setText((curTitle == null ? "Sem música" : curTitle) + (curArtist == null ? "" : "\n" + curArtist));
+                h.postDelayed(this, 1000);
+            }
+        };
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface d) { h.removeCallbacks(refresh); }
+        });
+        dialog.show();
+        refresh.run();
+    }
+
+    private void showCockpitHistory() {
+        final java.io.File f = new java.io.File(getFilesDir(), "cockpit-trips.csv");
+        String summary = "Nenhum registro";
+        if (f.exists()) {
+            try {
+                java.io.RandomAccessFile reader = new java.io.RandomAccessFile(f, "r");
+                try {
+                    reader.seek(Math.max(0, reader.length()-4096));
+                    String line;
+                    StringBuilder tail = new StringBuilder();
+                    while ((line = reader.readLine()) != null) tail.append(line).append('\n');
+                    summary = tail.toString();
+                } finally { reader.close(); }
+            } catch (java.io.IOException e) { summary = "Erro ao ler histórico"; }
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        TextView content = new TextView(this);
+        content.setText(summary);
+        content.setPadding(16,16,16,16);
+        scroll.addView(content);
+        new android.app.AlertDialog.Builder(this).setTitle("Registros recentes (CSV)").setView(scroll)
+            .setPositiveButton("Fechar", null)
+            .setNeutralButton("Apagar", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    new android.app.AlertDialog.Builder(Main.this).setMessage("Apagar todo o histórico?")
+                        .setNegativeButton("Cancelar", null).setPositiveButton("Apagar", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d2, int w) { if (f.exists() && !f.delete()) toast("Não foi possível apagar"); }
+                        }).show();
+                }
+            }).show();
+    }
+
     private void openDrawer0() {
         if (drawer != null) return;
         loadApps();
@@ -14549,6 +14668,12 @@ public class Main extends Activity {
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
         olp.rightMargin = (int) (10 * s);
         bar.addView(ord, olp);
+        android.widget.Button cockpit = new android.widget.Button(this);
+        cockpit.setText("Cockpit");
+        cockpit.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { closeDrawer(); openCockpit(); }
+        });
+        bar.addView(cockpit, new LinearLayout.LayoutParams(-2, -2));
         ord.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 String[] tr = new String[APP_ORDER_NAMES.length];
