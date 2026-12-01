@@ -1363,6 +1363,7 @@ public class Main extends Activity {
         attachLiteDashWallpaper();
         attachSceneTheme();
         attachJeepTheme();
+        attachUltimateResources();
     }
 
     private void build0(int W, int H) {
@@ -9300,6 +9301,7 @@ public class Main extends Activity {
         v.setSingleLine(true);
         v.setEllipsize(TextUtils.TruncateAt.END);
         v.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        if(prefs!=null&&prefs.getBoolean("ultimate_resource_0",false)){try{if(ultimateFont==null)ultimateFont=Typeface.createFromFile(new java.io.File(getFilesDir(),"ultimate-resource-0"));v.setTypeface(ultimateFont);}catch(Exception ignored){}}
         return v;
     }
 
@@ -10570,6 +10572,7 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if(req>=9300&&req<=9302){if(res==RESULT_OK&&data!=null&&data.getData()!=null)importUltimateResource(data.getData(),req-9300);return;}
         if (req == 919) {
             if(res==RESULT_OK && data!=null && data.getData()!=null) importVisualTheme(data.getData());
             return;
@@ -12051,6 +12054,12 @@ public class Main extends Activity {
     private void catLook(LinearLayout body) {
         LinearLayout extra=section(body,"Personalização avançada");
         row(extra,"Editor visual","Cores e efeitos animados",null,()->openVisualEditor());
+        row(extra,"Importar fonte TTF/OTF",null,null,()->pickUltimateResource(0));
+        row(extra,"Importar papel de parede HD",null,null,()->pickUltimateResource(1));
+        row(extra,"Importar ícone do widget",null,null,()->pickUltimateResource(2));
+        row(extra,"Editor de widget",null,null,()->openUltimateWidgetEditor());
+        row(extra,"Diagnóstico GPS e mapa",null,null,()->openUltimateGpsCheck());
+        row(extra,"Restaurar recursos originais",null,null,()->{prefs.edit().putBoolean("ultimate_resource_0",false).putBoolean("ultimate_resource_1",false).putBoolean("ultimate_resource_2",false).apply();ultimateFont=null;rebuild();});
         row(extra,"Biblioteca 3D","Cenários e veículos",null,()->openSceneGallery());
         row(extra,"Recursos online","Fontes, ícones e texturas",null,()->openOnlineResources());
         LinearLayout c = section(body, "Tema");
@@ -14830,6 +14839,50 @@ public class Main extends Activity {
         for(int i=0;i<6;i++){float[] f=new float[13];for(int k=0;k<4;k++)System.arraycopy(v[sides[i][k]],0,f,k*3,3);float shade=i==4?1f:i==0||i==3?.83f:.65f;f[12]=Float.intBitsToFloat(android.graphics.Color.rgb((int)(android.graphics.Color.red(color)*shade),(int)(android.graphics.Color.green(color)*shade),(int)(android.graphics.Color.blue(color)*shade)));faces.add(f);}
     }
 
+
+
+    private Typeface ultimateFont;
+    private void pickUltimateResource(int type){
+        if(android.os.Build.VERSION.SDK_INT<19){toast("Importação requer Android 4.4");return;}
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type==0?"*/*":"image/*");startActivityForResult(i,9300+type);
+    }
+    private void importUltimateResource(final Uri uri,final int type){
+        new Thread(()->{
+            java.io.File temp=new java.io.File(getFilesDir(),"resource-"+type+".tmp");
+            try{
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){
+                    if(in==null)throw new java.io.IOException();byte[] b=new byte[16384];int n;long total=0;while((n=in.read(b))!=-1){total+=n;if(total>24*1024*1024)throw new java.io.IOException("Limite 24 MB");out.write(b,0,n);}
+                }
+                if(type==0)Typeface.createFromFile(temp);
+                else{BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(temp.getPath(),o);if(o.outWidth<=0||o.outHeight<=0)throw new java.io.IOException("Imagem inválida");}
+                java.io.File dest=new java.io.File(getFilesDir(),"ultimate-resource-"+type);if(!temp.renameTo(dest))throw new java.io.IOException("Falha ao salvar");
+                h.post(()->{ultimateFont=null;prefs.edit().putBoolean("ultimate_resource_"+type,true).apply();rebuild();toast("Recurso importado");});
+            }catch(Exception e){temp.delete();h.post(()->toast("Arquivo inválido ou acima de 24 MB"));}
+        }).start();
+    }
+    private Bitmap ultimateBitmap(int type,int max){
+        BitmapFactory.Options o=new BitmapFactory.Options();String path=new java.io.File(getFilesDir(),"ultimate-resource-"+type).getPath();o.inJustDecodeBounds=true;BitmapFactory.decodeFile(path,o);if(o.outWidth<=0)return null;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>max)o.inSampleSize*=2;o.inJustDecodeBounds=false;return BitmapFactory.decodeFile(path,o);
+    }
+    private void attachUltimateResources(){
+        if(prefs.getBoolean("ultimate_resource_1",false)){Bitmap b=ultimateBitmap(1,2048);if(b!=null){ImageView bg=new ImageView(this);bg.setImageBitmap(b);bg.setScaleType(ImageView.ScaleType.CENTER_CROP);root.addView(bg,0,new FrameLayout.LayoutParams(-1,-1));}}
+        if(!prefs.getBoolean("ultimate_widget",false))return;
+        TextView widget=new TextView(this);widget.setText("Cockpit");widget.setGravity(Gravity.CENTER);widget.setTextColor(0xffffffff);widget.setBackground(round(0xff26394d,12));widget.setAlpha(prefs.getInt("ultimate_widget_alpha",90)/100f);widget.setRotation(prefs.getInt("ultimate_widget_rotation",0));widget.setTextSize(16);
+        if(prefs.getBoolean("ultimate_resource_2",false)){Bitmap b=ultimateBitmap(2,128);if(b!=null){android.graphics.drawable.BitmapDrawable icon=new android.graphics.drawable.BitmapDrawable(getResources(),b);icon.setBounds(0,0,40,40);widget.setCompoundDrawables(icon,null,null,null);}}
+        int size=prefs.getInt("ultimate_widget_size",120);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams((int)(size*s),(int)(48*s));lp.gravity=Gravity.TOP|Gravity.LEFT;lp.leftMargin=Math.max(0,(root.getWidth()-lp.width)*prefs.getInt("ultimate_widget_x",50)/100);lp.topMargin=Math.max(0,(root.getHeight()-lp.height)*prefs.getInt("ultimate_widget_y",10)/100);root.addView(widget,lp);widget.setOnClickListener(v->openCockpit());
+    }
+    private void openUltimateWidgetEditor(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        String[] keys={"x","y","size","alpha","rotation"};String[] labels={"Posição horizontal","Posição vertical","Largura","Opacidade","Rotação"};int[] max={100,100,200,100,360},defaults={50,10,120,90,0};
+        android.widget.Switch enabled=new android.widget.Switch(this);enabled.setText("Widget Cockpit");enabled.setChecked(prefs.getBoolean("ultimate_widget",false));panel.addView(enabled);
+        android.widget.SeekBar[] bars=new android.widget.SeekBar[5];for(int i=0;i<5;i++){TextView label=new TextView(this);label.setText(labels[i]);panel.addView(label);bars[i]=new android.widget.SeekBar(this);bars[i].setMax(max[i]);bars[i].setProgress(prefs.getInt("ultimate_widget_"+keys[i],defaults[i]));panel.addView(bars[i]);}
+        new AlertDialog.Builder(this).setTitle("Editor de widget").setView(panel).setPositiveButton("Aplicar",(d,w)->{SharedPreferences.Editor e=prefs.edit().putBoolean("ultimate_widget",enabled.isChecked());for(int i=0;i<5;i++)e.putInt("ultimate_widget_"+keys[i],i==2?Math.max(60,bars[i].getProgress()):bars[i].getProgress());e.apply();rebuild();}).setNegativeButton("Cancelar",null).show();
+    }
+    private void openUltimateGpsCheck(){
+        LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);boolean gps=false,net=false;try{gps=lm.isProviderEnabled(LocationManager.GPS_PROVIDER);net=lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);}catch(Exception ignored){}
+        boolean perm=android.os.Build.VERSION.SDK_INT<23||checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+        String info="Permissão GPS: "+(perm?"concedida":"ausente")+"\nGPS: "+(gps?"ligado":"desligado")+"\nLocalização por rede: "+(net?"ligada":"desligada")+"\nPosição recente: "+(lastOk&&SystemClock.elapsedRealtime()-lastFix<10000?"sim":"não")+"\nMapa ao vivo: "+prefs.getBoolean("map_live",true);
+        new AlertDialog.Builder(this).setTitle("Diagnóstico GPS e mapa").setMessage(info).setPositiveButton("Configurar localização",(d,w)->{try{startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));}catch(Exception ignored){}}).setNeutralButton("Ativar mapa",(d,w)->{prefs.edit().putBoolean("map_live",true).apply();rebuild();}).setNegativeButton("Fechar",null).show();
+    }
 
     private void openOnlineResources(){
         String[] names={"Modelos 3D — Sketchfab","Cenários HDRI — Poly Haven","Texturas — ambientCG","Fontes — Google Fonts","Ícones — Material Symbols","Vozes — instalar pelo Android","Temas e atualizações — GitHub"};
