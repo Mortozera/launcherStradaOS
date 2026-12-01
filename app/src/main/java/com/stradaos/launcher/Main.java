@@ -1360,6 +1360,7 @@ public class Main extends Activity {
         attachCockpitShortcut();
         attachThemeEffects();
         attachUltimateThemeDecor();
+        attachLiteDashWallpaper();
     }
 
     private void build0(int W, int H) {
@@ -14663,6 +14664,58 @@ public class Main extends Activity {
             root.addView(dock,1,lp);
         }
     }
+    private static final String[] LITEDASH_NAMES={"Grafito","Nuvem","Pista","Neon","Cristal"};
+    private static final String[] LITEDASH_NIGHT={"grafito-cielo-hd","nube-estrellas-hd","pista-ocaso-hd","neon-luna-hd","cristal-aurora-hd"};
+    private static final String[] LITEDASH_DAY={"grafito-niebla-hd","nube-dunas-hd","pista-salar-hd","neon-alba-hd","cristal-niebla-hd"};
+    private static final int[] LITEDASH_COLORS={0xffc9ced4,0xffff9f0a,0xffff453a,0xffff4f9a,0xff3ddbb4};
+
+    private void attachLiteDashWallpaper(){
+        int choice=prefs.getInt("litedash_theme",0);
+        if(choice<1||choice>LITEDASH_NIGHT.length||root==null)return;
+        int index=choice-1;
+        boolean light=LIGHT;
+        String name=light?LITEDASH_DAY[index]:LITEDASH_NIGHT[index];
+        ImageView image=new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // Wallpapers remain beneath controls and retain the automotive dashboard.
+        image.setImageBitmap(asset("theme_litedash/"+name+".webp"));
+        image.setAlpha(prefs.getInt("litedash_opacity",42)/100f);
+        image.setClickable(false);image.setFocusable(false);
+        root.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void openLiteDashGallery(){
+        final LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(18,14,18,14);panel.setBackgroundColor(0xff101820);
+        final AlertDialog dialog=new AlertDialog.Builder(this).create();
+        for(int i=0;i<LITEDASH_NAMES.length;i++){
+            final int index=i;
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            preview.setImageBitmap(asset("theme_litedash/"+LITEDASH_NIGHT[i]+".webp"));
+            row.addView(preview,new LinearLayout.LayoutParams((int)(130*getResources().getDisplayMetrics().density),(int)(75*getResources().getDisplayMetrics().density)));
+            TextView name=new TextView(this);name.setText(LITEDASH_NAMES[i]+"\nDia e noite automáticos");name.setTextColor(0xffffffff);name.setTextSize(16);name.setPadding(14,0,0,0);
+            row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            row.setPadding(0,6,0,6);
+            row.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+                prefs.edit().putInt("litedash_theme",index+1).putInt("accent",LITEDASH_COLORS[index]).putInt("control_accent",LITEDASH_COLORS[index]).apply();
+                applyAccent();rebuild();dialog.dismiss();toast("Tema LiteDash: "+LITEDASH_NAMES[index]);
+            }});
+            panel.addView(row);
+        }
+        TextView clear=new TextView(this);clear.setText("Desativar papel de parede LiteDash");clear.setTextColor(0xffd1d5db);clear.setPadding(10,16,10,16);
+        clear.setOnClickListener(new View.OnClickListener(){public void onClick(View v){prefs.edit().putInt("litedash_theme",0).apply();rebuild();dialog.dismiss();}});
+        panel.addView(clear);
+        TextView subtitle=new TextView(this);subtitle.setText("Transparência do fundo (menor = mais discreto)");subtitle.setTextColor(0xffd1d5db);panel.addView(subtitle);
+        final android.widget.SeekBar alpha=new android.widget.SeekBar(this);alpha.setMax(85);alpha.setProgress(prefs.getInt("litedash_opacity",42));panel.addView(alpha);
+        alpha.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int progress,boolean fromUser){if(fromUser)prefs.edit().putInt("litedash_opacity",progress).apply();}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){rebuild();}
+        });
+        TextView credit=new TextView(this);credit.setText("Fundos: LiteDash (GPL-3.0), NASA/NPS e demais autores creditados no repositório original. Tema do StradaOS adaptado.");credit.setTextColor(0xff9ca3af);credit.setPadding(4,8,4,4);panel.addView(credit);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        dialog.setTitle("Temas LiteDash");dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+    }
     private void openThemeGallery() {
         final String[] names={"Ocean Neon","Gold Executive","Carbon Red","Aurora Purple","Forest Drive","Ice White"};
         final int[] colors={0xff22d3ee,0xfff59e0b,0xffef4444,0xffa78bfa,0xff22c55e,0xff94a3b8};
@@ -14689,6 +14742,10 @@ public class Main extends Activity {
         ultimate.setText("Temas do GitHub: Ultimate Theme UI");
         ultimate.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openUltimateThemeGallery();}});
         panel.addView(ultimate);
+        android.widget.Button liteDash=new android.widget.Button(this);
+        liteDash.setText("Temas LiteDash: 5 designs, dia e noite");
+        liteDash.setOnClickListener(new View.OnClickListener(){public void onClick(View v){dialog.dismiss();openLiteDashGallery();}});
+        panel.addView(liteDash);
         dialog.setButton(DialogInterface.BUTTON_POSITIVE,"Temas 3D",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openSpatialThemes();}});
         dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Editor avançado",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openVisualEditor();}});dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
     }
