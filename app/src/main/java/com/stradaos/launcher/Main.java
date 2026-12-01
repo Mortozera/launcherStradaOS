@@ -8575,6 +8575,16 @@ public class Main extends Activity {
         openExternalNavApp();
     }
 
+    private void openGoogleMapsDirect() {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q="));
+            i.setPackage("com.google.android.apps.maps");
+            startActivity(i);
+        } catch (Exception e) {
+            if (!launchPkg("com.google.android.apps.maps")) toast("Google Maps não instalado");
+        }
+    }
+
     private void openExternalNavApp() {
         String navPref = prefs.getString("nav_app", null);
         if (navPref != null && !"internal".equals(navPref) && launchSaved("nav_app")) return;
@@ -8613,6 +8623,18 @@ public class Main extends Activity {
             }
         });
         wrap.addView(et, new LinearLayout.LayoutParams(-1, -2));
+        if (!insertActive) {
+            android.widget.Button mapsButton = new android.widget.Button(this);
+            mapsButton.setText("Google Maps");
+            mapsButton.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (dref[0] != null) dref[0].dismiss();
+                    openGoogleMapsDirect();
+                }
+            });
+            wrap.addView(mapsButton, new LinearLayout.LayoutParams(-1, -2));
+        }
+
 
         android.widget.ScrollView sc = new android.widget.ScrollView(this);
         LinearLayout body = new LinearLayout(this);
@@ -9217,6 +9239,8 @@ public class Main extends Activity {
                 toast("Guardado en Trabajo");
             }
         });
+        labels.add("Google Maps");
+        actions.add(new Runnable() { public void run() { openGoogleMapsDirect(); } });
         labels.add(I18n.t("Abrir en otra app"));
         actions.add(new Runnable() { public void run() { openExternalNavApp(); } });
         labels.add(I18n.t("Detener navegación"));
