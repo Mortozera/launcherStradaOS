@@ -1358,6 +1358,7 @@ public class Main extends Activity {
         build0(W, H);
         attachVehicle();
         attachCockpitShortcut();
+        attachThemeEffects();
     }
 
     private void build0(int W, int H) {
@@ -10565,6 +10566,10 @@ public class Main extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 919) {
+            if(res==RESULT_OK && data!=null && data.getData()!=null) importVisualTheme(data.getData());
+            return;
+        }
         if (req == 918) {
             if (res == RESULT_OK && data != null) {
                 if (data.getClipData() != null) {
@@ -14632,7 +14637,70 @@ public class Main extends Activity {
             panel.addView(row);
         }
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
-        dialog.setTitle("Galeria de temas");dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+        dialog.setTitle("Galeria de temas");dialog.setView(scroll);
+        dialog.setButton(DialogInterface.BUTTON_NEUTRAL,"Editor avançado",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){openVisualEditor();}});dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+    }
+    private void attachThemeEffects() {
+        if (!prefs.getBoolean("visual_effects",false)) return;
+        View effect=new View(this){
+            final android.graphics.Paint paint=new android.graphics.Paint(3);
+            protected void onDraw(android.graphics.Canvas c){
+                super.onDraw(c);
+                if(!isShown())return;
+                float w=getWidth(), hh=getHeight();
+                if(w<=0||hh<=0)return;
+                float t=(SystemClock.elapsedRealtime()%24000)/24000f;
+                int color=prefs.getInt("control_accent",0xff67e8f9);
+                int strength=prefs.getInt("visual_strength",25);
+                paint.setShader(new android.graphics.RadialGradient(w*(0.5f+0.4f*(float)Math.sin(t*6.283)),hh*.5f,Math.max(w,hh)*.6f,new int[]{(color&0xffffff)|(strength<<24),0},null,android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(0,0,w,hh,paint);paint.setShader(null);
+                if(prefs.getBoolean("visual_particles",true)){
+                    for(int i=0;i<24;i++){
+                        float depth=(i%5+1)/5f;
+                        float x=((i*0.618034f+t*depth)%1)*w;
+                        float y=((i*0.381966f+t*.4f*depth)%1)*hh;
+                        paint.setColor((color&0xffffff)|(Math.min(100,strength*2)<<24));
+                        c.drawCircle(x,y,1+depth*3,paint);
+                    }
+                }
+                postInvalidateDelayed(100);
+            }
+        };
+        effect.setClickable(false);effect.setFocusable(false);
+        root.addView(effect,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void openVisualEditor(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(20,12,20,12);
+        final android.widget.EditText hex=new android.widget.EditText(this);hex.setSingleLine(true);hex.setText(String.format(java.util.Locale.US,"#%06X",prefs.getInt("control_accent",0xff67e8f9)&0xffffff));hex.setHint("#RRGGBB");panel.addView(hex);
+        final android.widget.Switch effects=new android.widget.Switch(this);effects.setText("Fundo luminoso animado");effects.setChecked(prefs.getBoolean("visual_effects",false));panel.addView(effects);
+        final android.widget.Switch particles=new android.widget.Switch(this);particles.setText("Partículas com profundidade");particles.setChecked(prefs.getBoolean("visual_particles",true));panel.addView(particles);
+        TextView label=new TextView(this);label.setText("Intensidade dos efeitos");panel.addView(label);
+        final android.widget.SeekBar intensity=new android.widget.SeekBar(this);intensity.setMax(60);intensity.setProgress(prefs.getInt("visual_strength",25));panel.addView(intensity);
+        new android.app.AlertDialog.Builder(this).setTitle("Editor de temas").setView(panel)
+        .setPositiveButton("Aplicar",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+            try{int color=android.graphics.Color.parseColor(hex.getText().toString().trim());saveVisualTheme(color,effects.isChecked(),particles.isChecked(),intensity.getProgress());}catch(Exception e){toast("Cor inválida: use #RRGGBB");}
+        }}).setNeutralButton("Importar JSON",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){
+            if(android.os.Build.VERSION.SDK_INT<19){toast("Requer Android 4.4");return;}
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+            try{startActivityForResult(i,919);}catch(Exception e){toast("Seletor indisponível");}
+        }}).setNegativeButton("Cancelar",null).show();
+    }
+    private void saveVisualTheme(int color,boolean effects,boolean particles,int strength){
+        prefs.edit().putInt("accent",color).putInt("control_accent",color).putBoolean("visual_effects",effects).putBoolean("visual_particles",particles).putInt("visual_strength",Math.max(0,Math.min(60,strength))).apply();
+        applyAccent();rebuild();
+    }
+    private void importVisualTheme(Uri uri){
+        try{
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            java.io.InputStream in=getContentResolver().openInputStream(uri);
+            if(in==null)throw new java.io.IOException();
+            try{byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>16384)throw new java.io.IOException();bytes.write(buf,0,n);}}finally{in.close();}
+            org.json.JSONObject json=new org.json.JSONObject(bytes.toString("UTF-8"));
+            if(json.getInt("version")!=1)throw new IllegalArgumentException();
+            int color=android.graphics.Color.parseColor(json.getString("accent"));
+            saveVisualTheme(color,json.optBoolean("animated",false),json.optBoolean("particles",true),json.optInt("intensity",25));
+            toast("Tema importado");
+        }catch(Exception e){toast("Tema inválido: use JSON StradaOS versão 1");}
     }
     private void chooseControlColor(){
         final int[] colors={0xff67e8f9,0xffffb547,0xfffb7185,0xffa78bfa,0xff4ade80,0xfff8fafc};
