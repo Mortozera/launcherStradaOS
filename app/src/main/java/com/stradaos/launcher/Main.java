@@ -15037,6 +15037,7 @@ public class Main extends Activity {
         return Uri.parse(value).getLastPathSegment();
     }
     private void releaseLocalPlayer() {
+        releaseUltimateEq();
         if (localPlayer != null) { localPlayer.release(); localPlayer = null; }
     }
     private void playLocalTrack(int index) {
@@ -15049,7 +15050,7 @@ public class Main extends Activity {
             localPlayer.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
             localPlayer.setDataSource(this, Uri.parse(a.optString(index)));
             localPlayer.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
-                public void onPrepared(android.media.MediaPlayer p) { if (p == localPlayer) p.start(); }
+                public void onPrepared(android.media.MediaPlayer p) { if (p == localPlayer) { initUltimateEq(p); p.start(); } }
             });
             localPlayer.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
                 public void onCompletion(android.media.MediaPlayer p) { if (p == localPlayer) playLocalTrack(localIndex+1); }
@@ -15088,10 +15089,52 @@ public class Main extends Activity {
     }
 
 
+
+    private android.media.audiofx.Equalizer ultimateEq;
+    private void releaseUltimateEq(){if(ultimateEq!=null){try{ultimateEq.release();}catch(Exception ignored){}ultimateEq=null;}}
+    private void initUltimateEq(android.media.MediaPlayer player){
+        releaseUltimateEq();
+        try{ultimateEq=new android.media.audiofx.Equalizer(0,player.getAudioSessionId());short[] range=ultimateEq.getBandLevelRange();for(short i=0;i<ultimateEq.getNumberOfBands();i++)ultimateEq.setBandLevel(i,(short)Math.max(range[0],Math.min(range[1],prefs.getInt("eq_band_"+i,0))));ultimateEq.setEnabled(prefs.getBoolean("eq_enabled",false));}catch(Exception e){releaseUltimateEq();}
+    }
+    private void openUltimateEqualizer(){
+        if(ultimateEq==null){toast("Reproduza uma música local primeiro. Equalizador depende do dispositivo.");return;}
+        final android.media.audiofx.Equalizer eq=ultimateEq;
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        try{
+            android.widget.Switch enabled=new android.widget.Switch(this);enabled.setText("Equalizador local");enabled.setChecked(eq.getEnabled());panel.addView(enabled);
+            enabled.setOnCheckedChangeListener((b,v)->{try{eq.setEnabled(v);prefs.edit().putBoolean("eq_enabled",v).apply();}catch(Exception ignored){}});
+            short[] range=eq.getBandLevelRange();
+            for(short i=0;i<eq.getNumberOfBands();i++){final short band=i;TextView label=new TextView(this);label.setText(eq.getCenterFreq(i)/1000+" Hz");panel.addView(label);android.widget.SeekBar seek=new android.widget.SeekBar(this);seek.setMax(range[1]-range[0]);seek.setProgress(eq.getBandLevel(i)-range[0]);panel.addView(seek);seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(android.widget.SeekBar b){}public void onStopTrackingTouch(android.widget.SeekBar b){}public void onProgressChanged(android.widget.SeekBar b,int v,boolean user){if(user)try{short level=(short)(v+range[0]);eq.setBandLevel(band,level);prefs.edit().putInt("eq_band_"+band,level).apply();}catch(Exception ignored){}}});}
+        }catch(Exception e){toast("Equalizador indisponível");return;}
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);new AlertDialog.Builder(this).setTitle("Equalizador").setView(scroll).setNegativeButton("Fechar",null).show();
+    }
+    private void openOfflineAssistant(){
+        final android.widget.EditText command=new android.widget.EditText(this);command.setHint("Ex.: abrir mapa, música, diagnóstico");
+        new AlertDialog.Builder(this).setTitle("Assistente offline — comandos escritos").setView(command).setPositiveButton("Executar",(d,w)->{
+            String q=java.text.Normalizer.normalize(command.getText().toString().toLowerCase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","");
+            if(q.contains("mapa")||q.contains("naveg"))openNavSearch();else if(q.contains("musica"))showLocalPlaylist();else if(q.contains("diagnost")||q.contains("sensor"))openCockpit();else if(q.contains("tema"))openThemeGallery();else if(q.contains("garagem"))openJeepGallery();else if(q.contains("relatorio"))exportUltimatePdf();else if(q.contains("equalizador"))openUltimateEqualizer();else toast("Comandos: mapa, música, diagnóstico, tema, garagem, relatório, equalizador");
+        }).setNegativeButton("Fechar",null).show();
+    }
+    private void exportUltimatePdf(){
+        if(android.os.Build.VERSION.SDK_INT<19){toast("PDF requer Android 4.4 ou superior");return;}
+        String report="StradaOS - Relatório de sensores\n"+new java.util.Date()+"\nVelocidade OBD: "+cockpitSensor(Obd.SPEED)+" km/h\nRPM: "+cockpitSensor(Obd.RPM)+"\nTemperatura: "+cockpitSensor(Obd.COOLANT)+" C\nTensão: "+cockpitSensor(Obd.VOLT)+" V\nConsumo: "+cockpitSensor(Obd.CONSUMPTION)+" L/100 km\nVazão: "+cockpitSensor(Obd.FUEL_H)+" L/h\n-- indica leitura indisponível.\nRegistro instantâneo; não é laudo mecânico.";
+        try{java.io.File dir=getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);if(dir==null)dir=getFilesDir();dir.mkdirs();java.io.File f=new java.io.File(dir,"diagnostico-"+System.currentTimeMillis()+".pdf");android.graphics.pdf.PdfDocument pdf=new android.graphics.pdf.PdfDocument();try{android.graphics.pdf.PdfDocument.Page page=pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(0xff172334);p.setTextSize(15);int y=50;for(String line:report.split("\n")){page.getCanvas().drawText(line,32,y,p);y+=30;}pdf.finishPage(page);try(java.io.FileOutputStream out=new java.io.FileOutputStream(f)){pdf.writeTo(out);}}finally{pdf.close();}new AlertDialog.Builder(this).setTitle("PDF salvo").setMessage(f.getAbsolutePath()).setPositiveButton("OK",null).show();}catch(Exception e){toast("Não foi possível gerar PDF");}
+    }
+    private void openAccessoryHub(){
+        new AlertDialog.Builder(this).setTitle("Acessórios automotivos").setItems(new String[]{"CANBUS — aplicativo do fabricante","TPMS — aplicativo do fabricante","Câmera de ré — aplicativo do fabricante","Equalizador local","Assistente offline","Exportar diagnóstico PDF"},(d,w)->{if(w<3)pickAccessoryApp(w);else if(w==3)openUltimateEqualizer();else if(w==4)openOfflineAssistant();else exportUltimatePdf();}).setNegativeButton("Fechar",null).show();
+    }
+    private void pickAccessoryApp(final int type){
+        final String key="accessory_package_"+type;final String saved=prefs.getString(key,"");
+        final java.util.List<android.content.pm.ResolveInfo> list=getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0);
+        String[] labels=new String[list.size()+1];labels[0]=saved.isEmpty()?"Nenhum aplicativo configurado":"Abrir aplicativo configurado";
+        for(int i=0;i<list.size();i++)labels[i+1]=list.get(i).loadLabel(getPackageManager()).toString();
+        new AlertDialog.Builder(this).setTitle("Selecionar aplicativo compatível do fabricante").setItems(labels,(d,w)->{String pkg=w==0?saved:list.get(w-1).activityInfo.packageName;if(pkg.isEmpty())return;prefs.edit().putString(key,pkg).apply();Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);if(launch!=null)try{startActivity(launch);}catch(Exception e){toast("Aplicativo indisponível");}else toast("Aplicativo indisponível");}).setNegativeButton("Fechar",null).show();
+    }
+
     private void openUltimateHub(){
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
         String[] names={"Cockpit digital","Garagem 3D","Diagnóstico ELM327","Navegação","Multimídia","Viagens e despesas","Temas","Sistema e acessórios"};
-        Runnable[] actions={()->openCockpit(),()->openJeepGallery(),()->obdDialogs().pickAdapter(),()->openNavSearch(),()->showLocalPlaylist(),()->openUltimateExpenses(),()->openThemeGallery(),()->openUltimateSystem()};
+        Runnable[] actions={()->openCockpit(),()->openJeepGallery(),()->obdDialogs().pickAdapter(),()->openNavSearch(),()->showLocalPlaylist(),()->openUltimateExpenses(),()->openThemeGallery(),()->openAccessoryHub()};
         final AlertDialog d=new AlertDialog.Builder(this).create();
         for(int i=0;i<8;i+=2){LinearLayout row=new LinearLayout(this);for(int j=i;j<i+2;j++){final int n=j;android.widget.Button b=new android.widget.Button(this);b.setText(names[j]);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->{d.dismiss();actions[n].run();});}panel.addView(row);}
         d.setTitle("StradaOS Ultimate");d.setView(panel);d.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);d.show();
@@ -15152,6 +15195,7 @@ public class Main extends Activity {
             public void onClick(View v) { obdDialogs().pickAdapter(); }
         });
         panel.addView(elm);
+        android.widget.Button extras=new android.widget.Button(this);extras.setText("Acessórios, equalizador e PDF");extras.setOnClickListener(v->openAccessoryHub());panel.addView(extras);
         android.widget.Switch home = new android.widget.Switch(this);
         home.setText("Atalho Cockpit na tela inicial");
         home.setTextColor(0xffffffff);
