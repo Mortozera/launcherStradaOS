@@ -15087,6 +15087,31 @@ public class Main extends Activity {
         }).setNegativeButton("Fechar",null).show();
     }
 
+
+    private void openUltimateHub(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        String[] names={"Cockpit digital","Garagem 3D","Diagnóstico ELM327","Navegação","Multimídia","Viagens e despesas","Temas","Sistema e acessórios"};
+        Runnable[] actions={()->openCockpit(),()->openJeepGallery(),()->obdDialogs().pickAdapter(),()->openNavSearch(),()->showLocalPlaylist(),()->openUltimateExpenses(),()->openThemeGallery(),()->openUltimateSystem()};
+        final AlertDialog d=new AlertDialog.Builder(this).create();
+        for(int i=0;i<8;i+=2){LinearLayout row=new LinearLayout(this);for(int j=i;j<i+2;j++){final int n=j;android.widget.Button b=new android.widget.Button(this);b.setText(names[j]);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->{d.dismiss();actions[n].run();});}panel.addView(row);}
+        d.setTitle("StradaOS Ultimate");d.setView(panel);d.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);d.show();
+    }
+    private void openUltimateExpenses(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        TextView history=new TextView(this);history.setText(prefs.getString("ultimate_expenses","Nenhuma despesa registrada"));panel.addView(history);
+        android.widget.EditText desc=new android.widget.EditText(this);desc.setHint("Descrição: combustível ou manutenção");panel.addView(desc);
+        android.widget.EditText amount=new android.widget.EditText(this);amount.setHint("Valor em R$");amount.setInputType(8194);panel.addView(amount);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("Despesas do veículo").setView(scroll).setPositiveButton("Registrar",(d,w)->{
+            try{java.math.BigDecimal value=new java.math.BigDecimal(amount.getText().toString().replace(',','.'));String label=desc.getText().toString().trim();if(value.signum()<=0||label.isEmpty())throw new IllegalArgumentException();String old=prefs.getString("ultimate_expenses","");String entry=new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.US).format(new java.util.Date())+" — "+label+" — R$ "+value.setScale(2,java.math.RoundingMode.HALF_UP).toPlainString();prefs.edit().putString("ultimate_expenses",entry+"\n"+old).apply();openUltimateExpenses();}catch(Exception e){toast("Informe descrição e valor positivo");}
+        }).setNeutralButton("Histórico GPS",(d,w)->openCockpit()).setNegativeButton("Fechar",null).show();
+    }
+    private void openUltimateSystem(){
+        android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);android.app.ActivityManager.MemoryInfo mi=new android.app.ActivityManager.MemoryInfo();am.getMemoryInfo(mi);
+        java.io.File storage=getFilesDir();String info="Android "+android.os.Build.VERSION.RELEASE+"\nRAM disponível: "+mi.availMem/1048576+" MB\nArmazenamento disponível: "+storage.getUsableSpace()/1048576+" MB\n\nCANBUS, TPMS e câmera: protocolo do fabricante não configurado.";
+        new AlertDialog.Builder(this).setTitle("Sistema e acessórios").setMessage(info).setPositiveButton("Bluetooth",(d,w)->{try{startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));}catch(Exception e){toast("Configuração indisponível");}}).setNeutralButton("Modo econômico",(d,w)->{prefs.edit().putBoolean("visual_effects",false).putBoolean("jeep_rotate",false).apply();rebuild();}).setNegativeButton("Fechar",null).show();
+    }
+
     private void openCockpit() {
         final LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -15243,6 +15268,7 @@ public class Main extends Activity {
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
         olp.rightMargin = (int) (10 * s);
         bar.addView(ord, olp);
+        android.widget.Button ultimateHub=new android.widget.Button(this);ultimateHub.setText("Ultimate");ultimateHub.setOnClickListener(v->{closeDrawer();openUltimateHub();});bar.addView(ultimateHub);
         android.widget.Button cockpit = new android.widget.Button(this);
         cockpit.setText("Cockpit");
         cockpit.setOnClickListener(new View.OnClickListener() {
