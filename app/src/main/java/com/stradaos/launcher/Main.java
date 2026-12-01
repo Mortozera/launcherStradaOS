@@ -1356,6 +1356,7 @@ public class Main extends Activity {
     private void build(int W, int H) {
         build0(W, H);
         attachVehicle();
+        attachCockpitShortcut();
     }
 
     private void build0(int W, int H) {
@@ -14521,6 +14522,24 @@ public class Main extends Activity {
 
     // Optional cockpit: uses the existing StradaOS OBD and media engines.
     private long cockpitLastSample;
+    private void attachCockpitShortcut() {
+        if (!prefs.getBoolean("cockpit_home", false)) return;
+        TextView shortcut = new TextView(this);
+        shortcut.setText("COCKPIT");
+        shortcut.setTextColor(0xff67e8f9);
+        shortcut.setTextSize(13);
+        shortcut.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xff101820); bg.setCornerRadius(18); bg.setStroke(1, 0xff67e8f9);
+        shortcut.setBackground(bg);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int)(100*s), (int)(34*s));
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = (int)(8*s);
+        root.addView(shortcut, lp);
+        shortcut.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openCockpit(); }
+        });
+    }
     private void cockpitSample(Location l) {
         if (!prefs.getBoolean("cockpit_record", false) || !l.hasSpeed() || l.getSpeed() < 1.4f) return;
         long now = SystemClock.elapsedRealtime();
@@ -14557,7 +14576,13 @@ public class Main extends Activity {
         final TextView track = new TextView(this);
         track.setTextColor(0xffffffff);
         track.setTextSize(18);
+        final ImageView artwork = new ImageView(this);
+        artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        panel.addView(artwork, new LinearLayout.LayoutParams(-1, (int)(80*getResources().getDisplayMetrics().density)));
         panel.addView(track);
+        final android.widget.ProgressBar progress = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000);
+        panel.addView(progress);
         LinearLayout controls = new LinearLayout(this);
         String[] names = {"Anterior", "Play/Pausa", "Próxima"};
         int[] keys = {KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_NEXT};
@@ -14567,6 +14592,23 @@ public class Main extends Activity {
             controls.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         }
         panel.addView(controls);
+        android.widget.Button musicApp = new android.widget.Button(this);
+        musicApp.setText("Abrir player / playlists");
+        musicApp.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openMusicApp(); }
+        });
+        panel.addView(musicApp);
+        android.widget.Switch home = new android.widget.Switch(this);
+        home.setText("Atalho Cockpit na tela inicial");
+        home.setTextColor(0xffffffff);
+        home.setChecked(prefs.getBoolean("cockpit_home", false));
+        home.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
+                prefs.edit().putBoolean("cockpit_home", checked).apply();
+                rebuild();
+            }
+        });
+        panel.addView(home);
         android.widget.Switch record = new android.widget.Switch(this);
         record.setText("Registrar viagens (GPS local)");
         record.setTextColor(0xffffffff);
@@ -14583,8 +14625,10 @@ public class Main extends Activity {
             public void onClick(View v) { showCockpitHistory(); }
         });
         panel.addView(history);
+        android.widget.ScrollView cockpitScroll = new android.widget.ScrollView(this);
+        cockpitScroll.addView(panel);
         final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-            .setTitle("Cockpit digital").setView(panel).setNegativeButton("Fechar", null).create();
+            .setTitle("Cockpit digital").setView(cockpitScroll).setNegativeButton("Fechar", null).create();
         final Runnable refresh = new Runnable() {
             public void run() {
                 if (!dialog.isShowing()) return;
@@ -14595,6 +14639,8 @@ public class Main extends Activity {
                     + cockpitSensor(Obd.VOLT) + " V  |  " + cockpitSensor(Obd.CONSUMPTION) + " L/100 km\n"
                     + cockpitSensor(Obd.FUEL_H) + " L/h");
                 track.setText((curTitle == null ? "Sem música" : curTitle) + (curArtist == null ? "" : "\n" + curArtist));
+                artwork.setImageBitmap(curArt);
+                progress.setProgress(durMs > 0 ? (int)Math.max(0, Math.min(1000, 1000.0 * currentPos() / durMs)) : 0);
                 h.postDelayed(this, 1000);
             }
         };
