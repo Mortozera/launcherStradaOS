@@ -8113,8 +8113,29 @@ public class Main extends Activity {
         image.setAlpha(LIGHT?.18f:.32f);image.setClickable(false);image.setFocusable(false);
         root.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
     }
+    private String[] hdOnlineUrls=new String[6];
+    private boolean hdCatalogLoading=false;
+    private long hdCatalogChecked=0;
+    private void refreshHdCatalog(){
+        if(hdCatalogLoading||android.os.SystemClock.elapsedRealtime()-hdCatalogChecked<60000&&hdCatalogChecked!=0)return;
+        hdCatalogLoading=true;
+        new Thread(()->{
+            java.net.HttpURLConnection conn=null;
+            try{
+                conn=(java.net.HttpURLConnection)new java.net.URL("https://raw.githubusercontent.com/Mortozera/launcherStradaOS/main/public/hd-themes.json").openConnection();
+                conn.setConnectTimeout(10000);conn.setReadTimeout(10000);conn.setInstanceFollowRedirects(false);
+                if(conn.getResponseCode()!=200)throw new java.io.IOException("Catálogo indisponível");
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=conn.getInputStream()){byte[] buf=new byte[4096];int k;while((k=in.read(buf))!=-1){if(out.size()+k>65536)throw new java.io.IOException("Catálogo grande");out.write(buf,0,k);}}
+                String json=out.toString("UTF-8");org.json.JSONArray items=new org.json.JSONArray(json);
+                String[] urls=new String[6];for(int i=0;i<items.length();i++){org.json.JSONObject item=items.getJSONObject(i);int n=item.getInt("slot");String u=item.getString("image");if(n>=0&&n<6&&u.startsWith("https://"))urls[n]=u;}
+                h.post(()->{hdOnlineUrls=urls;hdCatalogChecked=android.os.SystemClock.elapsedRealtime();hdCatalogLoading=false;});
+            }catch(Exception e){h.post(()->{hdCatalogLoading=false;hdCatalogChecked=android.os.SystemClock.elapsedRealtime();});}
+            finally{if(conn!=null)conn.disconnect();}
+        }).start();
+    }
     private void downloadHdPhoto(final int n){
-        final android.widget.EditText url=new android.widget.EditText(this);url.setSingleLine(true);url.setHint("https://.../imagem.jpg");url.setInputType(17);
+        final android.widget.EditText url=new android.widget.EditText(this);url.setSingleLine(true);url.setHint("https://.../imagem.jpg");url.setInputType(17);if(hdOnlineUrls[n]!=null)url.setText(hdOnlineUrls[n]);
         new AlertDialog.Builder(this).setTitle("Baixar imagem HD — "+HD_NAMES[n]).setMessage("Cole o endereço HTTPS direto de uma imagem que você tem permissão para usar. JPG, PNG ou WebP, até 12 MB.").setView(url)
         .setPositiveButton("Baixar",(d,w)->{
             final String address=url.getText().toString().trim();toast("Baixando imagem...");
@@ -8160,6 +8181,7 @@ public class Main extends Activity {
         return b;
     }
     private void hdGallery(LinearLayout body,boolean portrait){
+        refreshHdCatalog();
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
         TextView note=tv("Seis paletas gratuitas. Prévia ilustrativa do painel; mapa e dados reais permanecem no aplicativo.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
