@@ -8088,7 +8088,7 @@ public class Main extends Activity {
         SharedPreferences.Editor e = prefs.edit();
         if (id != null) e.putString("premium_theme", id); else e.remove("premium_theme");
         e.apply();
-        rebuild();
+        applyThemeNow();applyAccent();rebuild();
         showSettings(C_STYLE);
         if (id != null) toast(I18n.t("Tema aplicado:") + " " + I18n.t(Prem.name(id)));
         else toast("Tema premium quitado");
@@ -8110,7 +8110,7 @@ public class Main extends Activity {
         int n=prefs.getInt("hd_theme",0)-1;if(n<0||n>=HD_NAMES.length)return;
         Bitmap photo=hdPhoto(n);if(photo==null)return;
         ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setImageBitmap(photo);
-        image.setAlpha(LIGHT?.18f:.32f);image.setClickable(false);image.setFocusable(false);
+        image.setAlpha(Math.max(0,Math.min(80,prefs.getInt("hd_opacity",LIGHT?25:45)))/100f);image.setClickable(false);image.setFocusable(false);
         root.addView(image,0,new FrameLayout.LayoutParams(-1,-1));
     }
     private String[] hdOnlineUrls=new String[6];
@@ -8161,7 +8161,7 @@ public class Main extends Activity {
         }).setNegativeButton("Cancelar",null).show();
     }
     private Bitmap hdPreview(int n,boolean light,boolean portrait){
-        int w=portrait?1080:1920,h=portrait?1920:1080;
+        int w=portrait?540:960,h=portrait?960:540;
         Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c=new android.graphics.Canvas(b);
         android.graphics.Paint p=new android.graphics.Paint(3);
@@ -8182,6 +8182,9 @@ public class Main extends Activity {
     }
     private void hdGallery(LinearLayout body,boolean portrait){
         refreshHdCatalog();
+        LinearLayout options=section(body,"Personalização HD");
+        row(options,"Restaurar painel original","Remove a paleta HD",null,()->{prefs.edit().remove("hd_theme").remove("accent").remove("control_accent").apply();applyThemeNow();applyAccent();rebuild();showSettings(C_STYLE);});
+        row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
         TextView note=tv("Seis paletas gratuitas. Prévia ilustrativa do painel; mapa e dados reais permanecem no aplicativo.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
@@ -8193,8 +8196,9 @@ public class Main extends Activity {
             ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
             preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
             cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
+            cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
             android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
-            android.widget.Button apply=new android.widget.Button(this);apply.setText("Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
+            android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar":"Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
         }
     }
     private void applyHd(int n,boolean light){
@@ -12180,6 +12184,8 @@ public class Main extends Activity {
             }).setNegativeButton("Cancelar",null).show();
     }
     private void catLook(LinearLayout body) {
+        LinearLayout hd=section(body,"Temas e personalização HD");
+        row(hd,"Abrir galeria de temas HD","Seis estilos, prévias e fundos personalizados",null,()->{styleTab=2;showSettings(C_STYLE);});
         LinearLayout extra=section(body,"Personalização avançada");
         row(extra,"Temas 3D opcionais",prefs.getBoolean("optional_3d_enabled",false)?"Ativados":"Desativados",null,()->toggleOptionalAppearance("optional_3d_enabled","Temas 3D"));
         row(extra,"Personalização avançada opcional",prefs.getBoolean("advanced_customization_enabled",false)?"Ativada":"Desativada",null,()->toggleOptionalAppearance("advanced_customization_enabled","Personalização avançada"));
