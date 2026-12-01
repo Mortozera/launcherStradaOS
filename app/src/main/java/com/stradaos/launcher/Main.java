@@ -14535,20 +14535,83 @@ public class Main extends Activity {
     private void attachCockpitShortcut() {
         if (!prefs.getBoolean("cockpit_home", false)) return;
         TextView shortcut = new TextView(this);
-        shortcut.setText("COCKPIT");
-        shortcut.setTextColor(0xff67e8f9);
+        shortcut.setText("◉  CONTROLES");
+        shortcut.setTextColor(prefs.getInt("control_accent", 0xff67e8f9));
         shortcut.setTextSize(13);
         shortcut.setGravity(Gravity.CENTER);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xff101820); bg.setCornerRadius(18); bg.setStroke(1, 0xff67e8f9);
+        bg.setColor(0xff101820); bg.setCornerRadius(24); bg.setStroke(1, prefs.getInt("control_accent", 0xff67e8f9));
         shortcut.setBackground(bg);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int)(100*s), (int)(34*s));
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         lp.topMargin = (int)(8*s);
         root.addView(shortcut, lp);
         shortcut.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { openCockpit(); }
+            public void onClick(View v) { openControlCenter(); }
         });
+        shortcut.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { openCockpit(); return true; }
+        });
+    }
+    private void openControlCenter() {
+        final int accent = prefs.getInt("control_accent", 0xff67e8f9);
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(20,16,20,16);
+        panel.setBackgroundColor(0xff101820);
+        TextView title = new TextView(this);
+        title.setText("STRADAOS  /  CENTRAL DE CONTROLE");
+        title.setTextColor(accent); title.setTextSize(20);
+        panel.addView(title);
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).create();
+        String[] names = {"Cockpit digital","Playlist local","Google Maps","ELM327","Bluetooth","Wi-Fi","Aparência","Tela inicial","Foto do veículo","Cor de destaque","Tamanho da fonte","Cor da central"};
+        for(int i=0;i<names.length;i+=2){
+            LinearLayout row = new LinearLayout(this);
+            for(int j=i;j<Math.min(i+2,names.length);j++){
+                final int action=j;
+                TextView tile=new TextView(this);
+                tile.setText(names[j]);tile.setTextColor(0xffffffff);tile.setTextSize(16);tile.setGravity(Gravity.CENTER);
+                GradientDrawable shape=new GradientDrawable();shape.setColor(0xff233343);shape.setCornerRadius(20);tile.setBackground(shape);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,(int)(56*getResources().getDisplayMetrics().density),1);
+                lp.setMargins(5,5,5,5);row.addView(tile,lp);
+                tile.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+                    dialog.dismiss();
+                    switch(action){
+                        case 0:openCockpit();break;
+                        case 1:showLocalPlaylist();break;
+                        case 2:openGoogleMapsDirect();break;
+                        case 3:obdDialogs().pickAdapter();break;
+                        case 4:case 5:
+                            try{startActivity(new Intent(action==4?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:android.provider.Settings.ACTION_WIFI_SETTINGS));}catch(Exception e){toast("Configuração indisponível");}break;
+                        case 6:showSettings(C_LOOK);break;
+                        case 7:showSettings(C_HOME);break;
+                        case 8:pickPhoto();break;
+                        case 9:chooseAccent(null);break;
+                        case 10:chooseFontSize(null);break;
+                        case 11:chooseControlColor();break;
+                    }
+                }});
+            }
+            panel.addView(row);
+        }
+        android.widget.Switch floating=new android.widget.Switch(this);
+        floating.setText("Mostrar central na tela inicial");floating.setTextColor(0xffffffff);
+        floating.setChecked(prefs.getBoolean("cockpit_home",false));
+        floating.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener(){public void onCheckedChanged(android.widget.CompoundButton b,boolean checked){prefs.edit().putBoolean("cockpit_home",checked).apply();rebuild();}});
+        panel.addView(floating);
+        TextView volume=new TextView(this);volume.setText("Volume de mídia");volume.setTextColor(0xffffffff);panel.addView(volume);
+        final android.media.AudioManager audio=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+        if(audio!=null){
+            android.widget.SeekBar seek=new android.widget.SeekBar(this);seek.setMax(audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));seek.setProgress(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+            seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(android.widget.SeekBar b,int p,boolean user){if(user)try{audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,p,0);}catch(Exception ignored){}}public void onStartTrackingTouch(android.widget.SeekBar b){}public void onStopTrackingTouch(android.widget.SeekBar b){}});
+            panel.addView(seek);
+        }
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+        dialog.setView(scroll);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Fechar",(DialogInterface.OnClickListener)null);dialog.show();
+    }
+    private void chooseControlColor(){
+        final int[] colors={0xff67e8f9,0xffffb547,0xfffb7185,0xffa78bfa,0xff4ade80,0xfff8fafc};
+        new android.app.AlertDialog.Builder(this).setTitle("Cor da central").setItems(new String[]{"Ciano","Dourado","Vermelho","Roxo","Verde","Branco"},new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){prefs.edit().putInt("control_accent",colors[w]).apply();rebuild();openControlCenter();}}).show();
     }
     private void cockpitSample(Location l) {
         if (!prefs.getBoolean("cockpit_record", false) || !l.hasSpeed() || l.getSpeed() < 1.4f) return;
@@ -14810,6 +14873,12 @@ public class Main extends Activity {
             public void onClick(View v) { closeDrawer(); openCockpit(); }
         });
         bar.addView(cockpit, new LinearLayout.LayoutParams(-2, -2));
+        android.widget.Button customize = new android.widget.Button(this);
+        customize.setText("Personalizar");
+        customize.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { closeDrawer(); openControlCenter(); }
+        });
+        bar.addView(customize, new LinearLayout.LayoutParams(-2, -2));
         ord.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 String[] tr = new String[APP_ORDER_NAMES.length];
