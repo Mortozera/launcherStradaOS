@@ -8379,11 +8379,49 @@ public class Main extends Activity {
             p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,labels[k],x+z/2,y+z*.6f,side?19:23,0xffffffff);p.setTextAlign(android.graphics.Paint.Align.LEFT);
         }return b;
     }
+    private byte[] xtPublicGet(String address,int limit) throws Exception{
+        java.net.URL u=new java.net.URL(address);
+        if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null)throw new java.io.IOException();
+        java.net.HttpURLConnection c=(java.net.HttpURLConnection)u.openConnection();
+        try{c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(false);
+            if(c.getResponseCode()!=200)throw new java.io.IOException("HTTP "+c.getResponseCode());
+            try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                byte[] b=new byte[8192];int k;while((k=in.read(b))!=-1){if(out.size()+k>limit)throw new java.io.IOException();out.write(b,0,k);}return out.toByteArray();
+            }
+        }finally{c.disconnect();}
+    }
+    private void showThemeHubNative(){
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        android.widget.EditText search=new android.widget.EditText(this);search.setSingleLine(true);search.setHint("Pesquisar temas");panel.addView(search);
+        android.widget.Button go=new android.widget.Button(this);go.setText("Pesquisar / atualizar");panel.addView(go);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);LinearLayout results=new LinearLayout(this);results.setOrientation(1);scroll.addView(results);panel.addView(scroll,new LinearLayout.LayoutParams(-1,(int)(320*s)));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("ThemeHub — catálogo público").setView(panel).setNeutralButton("Site oficial",(d,w)->openThemeHubCatalog()).setNegativeButton("Fechar",null).create();
+        go.setOnClickListener(v->{go.setEnabled(false);results.removeAllViews();results.addView(tv("Carregando...",14,TEXT,false));final String q=search.getText().toString().trim();
+            new Thread(()->{try{
+                String url="https://themes.xiaomithemess.com/api/v1/themes"+(q.isEmpty()?"":"/search?q="+java.net.URLEncoder.encode(q,"UTF-8"));
+                Object parsed=new org.json.JSONTokener(new String(xtPublicGet(url,1024*1024),"UTF-8")).nextValue();
+                Object items=parsed;if(items instanceof org.json.JSONObject){org.json.JSONObject obj=(org.json.JSONObject)items;items=obj.opt("data");if(items==null)items=obj.opt("themes");}
+                if(items instanceof org.json.JSONObject)items=((org.json.JSONObject)items).opt("data");
+                if(!(items instanceof org.json.JSONArray))throw new java.io.IOException("Formato não reconhecido");
+                org.json.JSONArray list=(org.json.JSONArray)items;
+                h.post(()->{if(!dialog.isShowing())return;results.removeAllViews();go.setEnabled(true);if(list.length()==0)results.addView(tv("Nenhum tema encontrado",14,TEXT,false));
+                    for(int j=0;j<Math.min(20,list.length());j++){org.json.JSONObject item=list.optJSONObject(j);if(item==null)continue;
+                        String name=item.optString("name",item.optString("title","Tema"));String thumb=item.optString("thumbnail_url","");String link=item.optString("download_url","");
+                        LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);results.addView(cell);cell.addView(tv(name,16,TEXT,true));
+                        if(thumb.startsWith("https://")){ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);cell.addView(iv,new LinearLayout.LayoutParams(-1,(int)(100*s)));
+                            new Thread(()->{try{byte[] data=xtPublicGet(thumb,512*1024);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(data,0,data.length,o);if(o.outWidth<=0||o.outHeight<=0||o.outWidth>10000||o.outHeight>10000)return;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>480)o.inSampleSize*=2;o.inJustDecodeBounds=false;Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length,o);h.post(()->{if(dialog.isShowing())iv.setImageBitmap(b);});}catch(Exception ignored){}}).start();}
+                        android.widget.Button download=new android.widget.Button(this);download.setText(link.startsWith("https://")?"Usar link de download":"Abrir site oficial");cell.addView(download);download.setOnClickListener(w->{if(!link.startsWith("https://")){openThemeHubCatalog();return;}new AlertDialog.Builder(this).setTitle("Escolha o tema XT").setItems(HD_NAMES,(d,n)->downloadXtMtzUrl(n,link)).show();});
+                    }
+                });
+            }catch(Exception e){h.post(()->{if(dialog.isShowing()){go.setEnabled(true);results.removeAllViews();TextView error=tv("API indisponível ou acesso restrito. Utilize o site oficial.",14,TEXT,false);multiLine(error);results.addView(error);}});}}).start();
+        });dialog.show();go.performClick();
+    }
     private void openThemeHubCatalog(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://themes.xiaomithemess.com/")));}catch(Exception e){toast("Navegador indisponível");}
     }
-    private void downloadXtMtzUrl(final int slot){
-        final android.widget.EditText input=new android.widget.EditText(this);input.setHint("https://.../tema.mtz");input.setSingleLine(true);
+    private void downloadXtMtzUrl(final int slot){downloadXtMtzUrl(slot,"");}
+    private void downloadXtMtzUrl(final int slot,String initialUrl){
+        final android.widget.EditText input=new android.widget.EditText(this);input.setHint("https://.../tema.mtz");input.setSingleLine(true);input.setText(initialUrl);
         new AlertDialog.Builder(this).setTitle("Baixar MTZ autorizado").setMessage("Cole um link HTTPS público de um pacote MTZ autorizado. Links que exigem login devem ser baixados no site oficial.").setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Baixar",(d,w)->{
             final String url=input.getText().toString().trim();
             new Thread(()->{
@@ -8408,7 +8446,7 @@ public class Main extends Activity {
         }catch(Exception ignored){}
         refreshHdCatalog();
         LinearLayout options=section(body,"Personalização HD");
-        row(options,"ThemeHub online","Abrir catálogo oficial no navegador",null,()->openThemeHubCatalog());
+        row(options,"ThemeHub online","Pesquisar catálogo público e visualizar miniaturas",null,()->showThemeHubNative());
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
