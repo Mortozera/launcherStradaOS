@@ -1434,6 +1434,7 @@ public class Main extends Activity {
             case 13: showCar=false;showPlayer=false;sideDock=false;compactDock=true;noDock=false;dockLabels=false;dockCount=6;break;
             case 14: showCar=true;showPlayer=false;sideDock=true;railLeft=true;compactDock=false;noDock=false;dockLabels=true;dockCount=5;break;
             case 15: showCar=false;showPlayer=true;playerLeft=false;sideDock=false;compactDock=false;noDock=false;dockLabels=false;dockCount=5;break;
+            case 17: showCar=true;showPlayer=true;playerLeft=false;sideDock=false;compactDock=false;noDock=false;dockLabels=true;dockCount=6;break;
             case 16: showCar=true;showPlayer=true;playerLeft=false;sideDock=false;compactDock=true;noDock=false;dockLabels=true;dockCount=5;break;
         }
 
@@ -8159,9 +8160,9 @@ public class Main extends Activity {
     }
 
     /** Temas premium (2.42): en cuadrícula, 2 por fila (3 con la vista vertical, que es alta), una miniatura por tema. */
-    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards","TS10 Original","Sport Angular","CarPlay Style","Carbon Racing","Luxury 3D","Strada Exclusive"};
-    private static final int[] HD_ACCENTS={0xff00cbe8,0xffed4242,0xff438bc9,0xff22b6dc,0xffa57aef,0xffd0a56c,0xff7997b2,0xffa275ee,0xffd8ae45,0xff28bfa9,0xff62b9ff,0xff19c9bb,0xffff9455,0xff81db66,0xffa6b6ce,0xffefb52d};
-    private static final int[] HD_BASE={0xff071b29,0xff210e12,0xffe5edf5,0xff102c43,0xff24163f,0xff272321,0xff202832,0xff141321,0xff201b10,0xff132c30,0xff12233b,0xff092e38,0xff382020,0xff12251b,0xff29323e,0xff24201a};
+    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards","TS10 Original","Sport Angular","CarPlay Style","Carbon Racing","Luxury 3D","Strada Exclusive","Hyper Depth Automotive"};
+    private static final int[] HD_ACCENTS={0xff00cbe8,0xffed4242,0xff438bc9,0xff22b6dc,0xffa57aef,0xffd0a56c,0xff7997b2,0xffa275ee,0xffd8ae45,0xff28bfa9,0xff62b9ff,0xff19c9bb,0xffff9455,0xff81db66,0xffa6b6ce,0xffefb52d,0xff65b9ff};
+    private static final int[] HD_BASE={0xff071b29,0xff210e12,0xffe5edf5,0xff102c43,0xff24163f,0xff272321,0xff202832,0xff141321,0xff201b10,0xff132c30,0xff12233b,0xff092e38,0xff382020,0xff12251b,0xff29323e,0xff24201a,0xff101c36};
     private int hdBlend(int a,int b,int pct){
         return android.graphics.Color.rgb(((a>>16&255)*(100-pct)+(b>>16&255)*pct)/100,((a>>8&255)*(100-pct)+(b>>8&255)*pct)/100,((a&255)*(100-pct)+(b&255)*pct)/100);
     }
@@ -8427,7 +8428,7 @@ public class Main extends Activity {
         int mode=n%4;
         p.setTypeface(Typeface.create(n%3==0?"monospace":"sans-serif-condensed",Typeface.BOLD));
         xtPreviewText(c,p,"08:25",40,100,76,fg);xtPreviewText(c,p,HD_NAMES[n],40,150,32,accent);
-        boolean car=n==0||n==1||n==3||n==6||n==7||n==8||n==11||n==13||n==15;
+        boolean car=n==0||n==1||n==3||n==6||n==7||n==8||n==11||n==13||n==15||n==16;
         boolean media=n!=3&&n!=5&&n!=8&&n!=12&&n!=13;
         boolean side=n==1||n==3||n==4||n==10||n==13;
         float left=side&&(n==1||n==4||n==13)?150:40,right=W-(side&&(n==3||n==10)?150:40),top=190,bottom=H-(side?40:180);
@@ -8669,7 +8670,7 @@ public class Main extends Activity {
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
-        TextView note=tv("16 temas automotivos nativos, disponíveis offline. Toque em Aplicar tema. As prévias são ilustrativas; navegação e mídia reais são preservadas.",12,MUTED,false);multiLine(note);body.addView(note);
+        TextView note=tv("17 temas automotivos nativos, disponíveis offline. Toque em Aplicar tema. As prévias são ilustrativas; navegação e mídia reais são preservadas.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
         for(int i=0;i<HD_NAMES.length;i++){
             final int n=i;final boolean light=hdPreviewLight;
@@ -8679,9 +8680,10 @@ public class Main extends Activity {
             ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setImageBitmap(hdPreview(n,light,portrait));cell.addView(preview,new LinearLayout.LayoutParams(-1,-2));
             preview.setOnClickListener(v->{ImageView full=new ImageView(this);full.setAdjustViewBounds(true);full.setImageBitmap(hdPreview(n,light,portrait));new AlertDialog.Builder(this).setTitle(HD_NAMES[n]).setView(full).setPositiveButton("Aplicar",(d,w)->applyHd(n,light)).setNegativeButton("Voltar",null).show();});
             cell.addView(tv(HD_NAMES[n]+"  •  Grátis",15,TEXT,true));
-            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto","Veículo e música • barra inferior","Música à esquerda • barra compacta","Veículo e mapa • barra inferior","Mapa e música • atalhos amplos","Mapa e mídia • barra lateral","Veículo e mídia • instrumentos","Mapa amplo • barra compacta","Veículo e mapa • instrumentos","Música e mapa • barra inferior","Veículo e mídia • estilo rally"};
+            String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto","Veículo e música • barra inferior","Música à esquerda • barra compacta","Veículo e mapa • barra inferior","Mapa e música • atalhos amplos","Mapa e mídia • barra lateral","Veículo e mídia • instrumentos","Mapa amplo • barra compacta","Veículo e mapa • instrumentos","Música e mapa • barra inferior","Veículo e mídia • estilo rally","Hyper Depth • veículo, mapa e mídia"};
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
+            if(n==16){TextView credit=tv("Inspirado em Hyper Depth • importe seu MTZ local para usar a arte original.",12,MUTED,false);multiLine(credit);cell.addView(credit);android.widget.Button original=new android.widget.Button(this);original.setText("Importar fundo Hyper Depth MTZ");original.setOnClickListener(v->pickXtMtz(n));cell.addView(original);}
             android.widget.Button expand=new android.widget.Button(this);expand.setText("Personalização avançada");cell.addView(expand);
             LinearLayout advanced=new LinearLayout(this);advanced.setOrientation(1);advanced.setVisibility(View.GONE);cell.addView(advanced);
             expand.setOnClickListener(v->{boolean open=advanced.getVisibility()!=View.VISIBLE;advanced.setVisibility(open?View.VISIBLE:View.GONE);expand.setText(open?"Ocultar personalização":"Personalização avançada");});
@@ -9953,7 +9955,7 @@ public class Main extends Activity {
         int n=xtStyle()-1;
         if(n<0)return round(color,20);
         int accent=HD_ACCENTS[n];
-        int[] radii={48,6,22,12,26,5,12,24,8,16,48,6,24,4,12,8};
+        int[] radii={48,6,22,12,26,5,12,24,8,16,48,6,24,4,12,8,28};
         int[] tileColors={0xff167cc1,0xffc12b43,0xff16a5bf,0xffdb9b21,0xff7844bd,0xff258c68};
         int base=color;
         if(button&&(n==3||n==9))base=tileColors[Math.floorMod(color,tileColors.length)];
