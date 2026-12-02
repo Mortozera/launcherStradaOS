@@ -8159,7 +8159,7 @@ public class Main extends Activity {
     }
 
     /** Temas premium (2.42): en cuadrícula, 2 por fila (3 con la vista vertical, que es alta), una miniatura por tema. */
-    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards","XT Aero","XT Ocean","XT Sunset","XT Matrix","XT Silver","XT Rally"};
+    private static final String[] HD_NAMES={"XT103 Futurista","XT112 Esportivo","XT55 Minimalista","XT24 Colorido","XT37 Violeta","XT38 Instrumentos","XT50 Clássico","XT51 Dark Premium","XT52 Gold","XT188 Cards","TS10 Original","Sport Angular","CarPlay Style","Carbon Racing","Luxury 3D","Strada Exclusive"};
     private static final int[] HD_ACCENTS={0xff00cbe8,0xffed4242,0xff438bc9,0xff22b6dc,0xffa57aef,0xffd0a56c,0xff7997b2,0xffa275ee,0xffd8ae45,0xff28bfa9,0xff62b9ff,0xff19c9bb,0xffff9455,0xff81db66,0xffa6b6ce,0xffefb52d};
     private static final int[] HD_BASE={0xff071b29,0xff210e12,0xffe5edf5,0xff102c43,0xff24163f,0xff272321,0xff202832,0xff141321,0xff201b10,0xff132c30,0xff12233b,0xff092e38,0xff382020,0xff12251b,0xff29323e,0xff24201a};
     private int hdBlend(int a,int b,int pct){
@@ -8671,7 +8671,7 @@ public class Main extends Activity {
         
         row(options,"Intensidade do fundo",prefs.getInt("hd_opacity",45)+"%",null,()->{final android.widget.SeekBar bar=new android.widget.SeekBar(this);bar.setMax(80);bar.setProgress(prefs.getInt("hd_opacity",45));new AlertDialog.Builder(this).setTitle("Intensidade do fundo HD").setView(bar).setPositiveButton("Salvar",(d,w)->{prefs.edit().putInt("hd_opacity",bar.getProgress()).apply();rebuild();showSettings(C_STYLE);}).setNegativeButton("Cancelar",null).show();});
         body.addView(segGroup(new String[]{"Escuro","Claro"},hdPreviewLight?1:0,i->{hdPreviewLight=i==1;showSettings(C_STYLE);}));
-        TextView note=tv("Dezesseis layouts gratuitos com diferentes posições de mapa, mídia, veículo e atalhos. Prévia ilustrativa; os widgets reais são preservados.",12,MUTED,false);multiLine(note);body.addView(note);
+        TextView note=tv("16 temas automotivos nativos, disponíveis offline. Toque em Aplicar tema. As prévias são ilustrativas; navegação e mídia reais são preservadas.",12,MUTED,false);multiLine(note);body.addView(note);
         LinearLayout line=null;
         for(int i=0;i<HD_NAMES.length;i++){
             final int n=i;final boolean light=hdPreviewLight;
@@ -8684,18 +8684,21 @@ public class Main extends Activity {
             String[] layouts={"Veículo e música • dock compacto","Música à esquerda • dock lateral","Mapa amplo e música • dock inferior","Veículo e mapa • dock lateral direito","Mapa e música à esquerda • dock lateral","Mapa em destaque • dock compacto","Veículo e música • barra inferior","Música à esquerda • barra compacta","Veículo e mapa • barra inferior","Mapa e música • atalhos amplos","Mapa e mídia • barra lateral","Veículo e mídia • instrumentos","Mapa amplo • barra compacta","Veículo e mapa • instrumentos","Música e mapa • barra inferior","Veículo e mídia • estilo rally"};
             TextView layoutInfo=tv(layouts[n],12,MUTED,false);multiLine(layoutInfo);cell.addView(layoutInfo);
             cell.addView(tv(prefs.getInt("hd_theme",0)==n+1?"Tema ativo":hdPhotoFile(n).exists()?"Imagem baixada • offline":"Paleta disponível • imagem opcional",12,MUTED,false));
-            android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));cell.addView(download);
-            android.widget.Button onlineMtz=new android.widget.Button(this);onlineMtz.setText("Baixar MTZ por link");onlineMtz.setOnClickListener(v->downloadXtMtzUrl(n));cell.addView(onlineMtz);
+            android.widget.Button expand=new android.widget.Button(this);expand.setText("Personalização avançada");cell.addView(expand);
+            LinearLayout advanced=new LinearLayout(this);advanced.setOrientation(1);advanced.setVisibility(View.GONE);cell.addView(advanced);
+            expand.setOnClickListener(v->{boolean open=advanced.getVisibility()!=View.VISIBLE;advanced.setVisibility(open?View.VISIBLE:View.GONE);expand.setText(open?"Ocultar personalização":"Personalização avançada");});
+            android.widget.Button download=new android.widget.Button(this);download.setText(hdPhotoFile(n).exists()?"Trocar imagem online":"Baixar imagem online");download.setOnClickListener(v->downloadHdPhoto(n));advanced.addView(download);
+            android.widget.Button onlineMtz=new android.widget.Button(this);onlineMtz.setText("Baixar MTZ por link");onlineMtz.setOnClickListener(v->downloadXtMtzUrl(n));advanced.addView(onlineMtz);
             java.io.File cachedMtz=new java.io.File(getFilesDir(),"xt-downloaded-"+n+".mtz");
-            if(cachedMtz.exists()){android.widget.Button widgetButton=new android.widget.Button(this);widgetButton.setText("Relógio/widget do MTZ baixado");widgetButton.setOnClickListener(v->importMtzWidget(Uri.fromFile(cachedMtz)));cell.addView(widgetButton);}
-            if(cachedMtz.exists()){android.widget.Button iconsButton=new android.widget.Button(this);iconsButton.setText("Ícones do MTZ baixado");iconsButton.setOnClickListener(v->importMtzIcons(Uri.fromFile(cachedMtz)));cell.addView(iconsButton);}
-            if(cachedMtz.exists()){android.widget.Button cachedButton=new android.widget.Button(this);cachedButton.setText("Importar MTZ baixado");cachedButton.setOnClickListener(v->importXtMtz(Uri.fromFile(cachedMtz),n));cell.addView(cachedButton);}
-            android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));cell.addView(mtz);
-            android.widget.Button font=new android.widget.Button(this);font.setText("Importar fonte MTZ");font.setOnClickListener(v->pickXtMtzFont(n));cell.addView(font);
-            if(new java.io.File(getFilesDir(),"xt-font-"+n).exists()){android.widget.Button resetFont=new android.widget.Button(this);resetFont.setText("Restaurar fonte padrão");resetFont.setOnClickListener(v->{if(new java.io.File(getFilesDir(),"xt-font-"+n).delete()){xtMtzFonts.remove(n);rebuild();showSettings(C_STYLE);}});cell.addView(resetFont);}
-            android.widget.Button local=new android.widget.Button(this);local.setText("Importar fundo");local.setOnClickListener(v->pickXtWallpaper(n));cell.addView(local);
-            if(hdPhotoFile(n).exists()){android.widget.Button clear=new android.widget.Button(this);clear.setText("Remover fundo");clear.setOnClickListener(v->{new AlertDialog.Builder(this).setTitle("Remover fundo deste tema?").setPositiveButton("Remover",(d,w)->{if(hdPhotoFile(n).delete()){rebuild();showSettings(C_STYLE);}else toast("Não foi possível remover");}).setNegativeButton("Cancelar",null).show();});cell.addView(clear);}
-            android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar":"Aplicar");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
+            if(cachedMtz.exists()){android.widget.Button widgetButton=new android.widget.Button(this);widgetButton.setText("Relógio/widget do MTZ baixado");widgetButton.setOnClickListener(v->importMtzWidget(Uri.fromFile(cachedMtz)));advanced.addView(widgetButton);}
+            if(cachedMtz.exists()){android.widget.Button iconsButton=new android.widget.Button(this);iconsButton.setText("Ícones do MTZ baixado");iconsButton.setOnClickListener(v->importMtzIcons(Uri.fromFile(cachedMtz)));advanced.addView(iconsButton);}
+            if(cachedMtz.exists()){android.widget.Button cachedButton=new android.widget.Button(this);cachedButton.setText("Importar MTZ baixado");cachedButton.setOnClickListener(v->importXtMtz(Uri.fromFile(cachedMtz),n));advanced.addView(cachedButton);}
+            android.widget.Button mtz=new android.widget.Button(this);mtz.setText("Importar MTZ");mtz.setOnClickListener(v->pickXtMtz(n));advanced.addView(mtz);
+            android.widget.Button font=new android.widget.Button(this);font.setText("Importar fonte MTZ");font.setOnClickListener(v->pickXtMtzFont(n));advanced.addView(font);
+            if(new java.io.File(getFilesDir(),"xt-font-"+n).exists()){android.widget.Button resetFont=new android.widget.Button(this);resetFont.setText("Restaurar fonte padrão");resetFont.setOnClickListener(v->{if(new java.io.File(getFilesDir(),"xt-font-"+n).delete()){xtMtzFonts.remove(n);rebuild();showSettings(C_STYLE);}});advanced.addView(resetFont);}
+            android.widget.Button local=new android.widget.Button(this);local.setText("Importar fundo");local.setOnClickListener(v->pickXtWallpaper(n));advanced.addView(local);
+            if(hdPhotoFile(n).exists()){android.widget.Button clear=new android.widget.Button(this);clear.setText("Remover fundo");clear.setOnClickListener(v->{new AlertDialog.Builder(this).setTitle("Remover fundo deste tema?").setPositiveButton("Remover",(d,w)->{if(hdPhotoFile(n).delete()){rebuild();showSettings(C_STYLE);}else toast("Não foi possível remover");}).setNegativeButton("Cancelar",null).show();});advanced.addView(clear);}
+            android.widget.Button apply=new android.widget.Button(this);apply.setText(prefs.getInt("hd_theme",0)==n+1?"Reaplicar tema":"Aplicar tema");apply.setOnClickListener(v->applyHd(n,light));cell.addView(apply);
         }
     }
     private void applyHd(int n,boolean light){
@@ -9952,11 +9955,18 @@ public class Main extends Activity {
         int n=xtStyle()-1;
         if(n<0)return round(color,20);
         int accent=HD_ACCENTS[n];
-        int variant=n%4;
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{hdBlend(color,accent,LIGHT?8:22),color});
-        if(button&&variant==0)d.setShape(GradientDrawable.OVAL);
-        else d.setCornerRadius((variant==0?28:variant==1?9:variant==2?18:5)*s);
-        d.setStroke(Math.max(1,(int)(s*(variant==0?2:1))),hdBlend(color,accent,variant==0?85:45));
+        int[] radii={48,6,22,12,26,5,12,24,8,16,48,6,24,4,12,8};
+        int[] tileColors={0xff167cc1,0xffc12b43,0xff16a5bf,0xffdb9b21,0xff7844bd,0xff258c68};
+        int base=color;
+        if(button&&(n==3||n==9))base=tileColors[Math.floorMod(color,tileColors.length)];
+        boolean metal=n==5||n==8||n==10||n==14;
+        int top=hdBlend(base,accent,LIGHT?10:metal?16:30);
+        int bottom=hdBlend(base,LIGHT?0xffffffff:0xff000000,LIGHT?12:35);
+        int shine=hdBlend(top,LIGHT?0xffffffff:0xffc4d5e8,metal?38:12);
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,metal?new int[]{shine,top,bottom,top}:new int[]{top,base,bottom});
+        if(button&&(n==0||n==10))d.setShape(GradientDrawable.OVAL);
+        else d.setCornerRadius((button?Math.min(radii[n],24):radii[n])*s);
+        d.setStroke(Math.max(1,(int)(s*(metal||n==0?2:1))),hdBlend(base,metal?0xffb7c3d1:accent,LIGHT?28:65));
         return d;
     }
     private FrameLayout card(float x, float y, float w, float hh, int color) {
