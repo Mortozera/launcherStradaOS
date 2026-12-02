@@ -8442,11 +8442,9 @@ public class Main extends Activity {
             c.save();c.clipRect(x+8,y+8,x+pw-8,y+ph-8);
             float cx=x+pw/2,cy=y+ph*.48f,r=Math.min(pw,ph)*.29f;
             if(type==2){
-                p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(12);p.setColor(hdBlend(card,accent,45));
-                c.drawArc(cx-r,cy-r,cx+r,cy+r,145,250,false,p);
-                p.setColor(accent);p.setStrokeWidth(18);c.drawArc(cx-r,cy-r,cx+r,cy+r,145,mode==1?70:125,false,p);
-                p.setStrokeWidth(4);for(int k=0;k<=20;k++){double angle=Math.toRadians(145+k*12.5);c.drawLine(cx+(float)Math.cos(angle)*r*.82f,cy+(float)Math.sin(angle)*r*.82f,cx+(float)Math.cos(angle)*r*.96f,cy+(float)Math.sin(angle)*r*.96f,p);}
-                p.setStyle(android.graphics.Paint.Style.FILL);p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,"0",cx,cy+30,96,fg);xtPreviewText(c,p,"km/h",cx,cy+75,30,accent);p.setTextAlign(android.graphics.Paint.Align.LEFT);
+                Gauge sample=new Gauge(this,1f);sample.setXtStyle(n+1);sample.setColors(accent,fg,0xffc5d0dc);sample.setCompact(false);sample.setSpeed(0,true);
+                int dim=Math.max(1,(int)(r*2.7f));sample.layout(0,0,dim,dim);
+                c.save();c.translate(cx-dim/2f,cy-dim/2f);sample.draw(c);c.restore();
                 xtPreviewText(c,p,"VEÍCULO",x+24,y+52,30,fg);
             }else if(type==1){
                 xtPreviewText(c,p,"MÚSICA",x+24,y+52,30,fg);
@@ -8462,7 +8460,7 @@ public class Main extends Activity {
         String[] labels={"GPS","Música","Rádio","BT","Apps","Ajustes"};
         for(int k=0;k<6;k++){float x=side?(left>40?20:W-125):W/2-390+k*130,y=side?top+k*(bottom-top)/6:H-140;float z=side?90:100;
             int fill=n==3||n==9||n==12?colors[k]:hdBlend(card,accent,35);xtPreviewPanel(c,p,x,y,z,z,fill,accent,mode);
-            p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,labels[k],x+z/2,y+z*.6f,side?19:23,0xffffffff);p.setTextAlign(android.graphics.Paint.Align.LEFT);
+            String[] glyphs={"map","music_note","radio","bluetooth","apps","settings"};Bitmap glyph=xtIconArt(glyphs[k],n);if(glyph!=null){c.drawBitmap(glyph,null,new android.graphics.RectF(x+z*.22f,y+z*.06f,x+z*.78f,y+z*.62f),p);glyph.recycle();}p.setTextAlign(android.graphics.Paint.Align.CENTER);xtPreviewText(c,p,labels[k],x+z/2,y+z*.86f,side?19:23,0xffffffff);p.setTextAlign(android.graphics.Paint.Align.LEFT);
         }return b;
     }
     private byte[] xtPublicGet(String address,int limit) throws Exception{
@@ -9976,11 +9974,25 @@ public class Main extends Activity {
         return c;
     }
 
+    private Bitmap xtIconArt(String name,int n){
+        Bitmap source=asset("ic/"+name+".png");if(source==null)return null;
+        Bitmap b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c=new android.graphics.Canvas(b);android.graphics.Paint p=new android.graphics.Paint(3);
+        int accent=HD_ACCENTS[n];int[] colors={0xff147bd1,0xffca345e,0xff129c8c,0xffb37a17,0xff7854cc,0xff237da1};
+        if(n==3||n==9||n==12)accent=colors[Math.floorMod(name.hashCode(),colors.length)];
+        p.setShader(new android.graphics.LinearGradient(0,0,128,128,hdBlend(accent,0xffffffff,28),hdBlend(accent,0xff000000,65),android.graphics.Shader.TileMode.CLAMP));
+        float rad=n==0||n==10?60:n==1||n==13?10:26;
+        c.drawRoundRect(4,4,124,124,rad,rad,p);p.setShader(null);
+        p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(hdBlend(accent,0xffffffff,45));c.drawRoundRect(5,5,123,123,rad,rad,p);
+        p.setStyle(android.graphics.Paint.Style.FILL);p.setColorFilter(new android.graphics.PorterDuffColorFilter(0xffffffff,android.graphics.PorterDuff.Mode.SRC_IN));
+        c.drawBitmap(source,null,new android.graphics.RectF(29,29,99,99),p);return b;
+    }
     private ImageView icon(String name, float size) {
         ImageView v = new ImageView(this);
-        v.setImageBitmap(asset("ic/" + name + ".png"));
+        Bitmap themed=xtStyle()>0?xtIconArt(name,xtStyle()-1):null;
+        v.setImageBitmap(themed!=null?themed:asset("ic/" + name + ".png"));
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if (ICON != 0xFFFFFFFF) v.setColorFilter(ICON);
+        if (themed==null && ICON != 0xFFFFFFFF) v.setColorFilter(ICON);
         return v;
     }
 
