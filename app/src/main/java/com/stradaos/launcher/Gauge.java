@@ -226,6 +226,21 @@ public class Gauge extends View {
         int[] segments={36,24,10,12,30,40,20,32,48,8,22,28,16,50,14,18};
         int n=xt-1,count=segments[n];float start=starts[n],span=sweeps[n];
         boolean bar=xt==3||xt==4||xt==10||xt==13||xt==15;
+        // Layered instrument bezel: metallic rim, recessed face and accent lighting.
+        Paint face=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float rr=r*.96f;
+        if(!bar){
+            face.setShader(new android.graphics.LinearGradient(x-r,y-r,x+r,y+r,new int[]{0xffe1e8ee,0xff46515e,0xff10151d,0xff8c99a7},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(x,y,rr,face);
+            face.setShader(new android.graphics.RadialGradient(x,y-r*.25f,r,new int[]{0xff34404c,0xff111821,0xff080b10},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(x,y,r*.89f,face);
+            face.setShader(null);
+            face.setStyle(Paint.Style.STROKE);face.setStrokeWidth(r*.035f);face.setColor((accent&0xffffff)|0x99000000);
+            c.drawCircle(x,y,r*.92f,face);
+        }else{
+            face.setShader(new android.graphics.LinearGradient(x,y-r*.6f,x,y+r*.6f,new int[]{0xff394653,0xff111820,0xff080c12},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawRoundRect(x-r*.98f,y-r*.62f,x+r*.98f,y+r*.65f,r*.12f,r*.12f,face);
+        }
         pFill.setShader(null);pFill.setStrokeCap(Paint.Cap.BUTT);
         pFill.setStrokeWidth(r*(xt==1||xt==8?.16f:.09f));
         for(int j=0;j<count;j++){
@@ -242,7 +257,7 @@ public class Gauge extends View {
             }
         }
         pBig.setTypeface(Typeface.create(n%3==0?"monospace":n%3==1?"sans-serif-condensed":"sans-serif-light",Typeface.BOLD));
-        pBig.setColor(ring);pBig.setTextSize(r*(bar?.65f:.52f));c.drawText(ok?String.valueOf(Math.round(val)):"--",x,y+r*.10f,pBig);
-        pUnit.setColor(soft);pUnit.setTextSize(r*.16f);c.drawText(unit,x,y+(bar?.29f:.35f)*r,pUnit);
+        pBig.setColor(0xfff5f8ff);pBig.setTextSize(r*(bar?.65f:.52f));c.drawText(ok?String.valueOf(Math.round(val)):"--",x,y+r*.10f,pBig);
+        pUnit.setColor(0xffc5d0dc);pUnit.setTextSize(r*.16f);c.drawText(unit,x,y+(bar?.29f:.35f)*r,pUnit);
     }
 }
